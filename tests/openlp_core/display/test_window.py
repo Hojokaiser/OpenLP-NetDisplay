@@ -629,7 +629,7 @@ def test_show_display_no_display(mocked_screenlist, display_window_env, mock_set
     display_window = DisplayWindow()
     display_window.run_in_display = MagicMock()
     display_window.is_display = True
-    mocked_screenlist.return_value = [1]
+    mocked_screenlist.return_value = MagicMock(physical_count=1)
     mock_settings.value.return_value = False
 
     # WHEN: Show display is run
@@ -878,7 +878,7 @@ def test_hide_display_no_display(mocked_screenlist, display_window_env, mock_set
     display_window = DisplayWindow()
     display_window.hide_mode = None
     display_window.is_display = True
-    mocked_screenlist.return_value = [1]
+    mocked_screenlist.return_value = MagicMock(physical_count=1)
     mock_settings.value.return_value = False
 
     # WHEN: Hide display is run

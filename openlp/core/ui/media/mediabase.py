@@ -21,6 +21,8 @@
 """
 The :mod:`~openlp.core.ui.media.mediabase` module contains the MediaBase class.
 """
+from PySide6 import QtCore
+
 from openlp.core.common.mixins import RegistryProperties
 from openlp.core.display.screens import ScreenList
 
@@ -113,12 +115,26 @@ class MediaBase(RegistryProperties):
         """
         self.media_player.stop()
 
+    def is_network_display(self) -> bool:
+        """
+        Is this the live player while the display is a TV on the network? The TVs then play the video themselves,
+        so the video is not shown on this computer and its sound is muted here (the TVs follow this player's clock).
+        """
+        current = ScreenList().current
+        return bool(self.controller and self.controller.is_live and current is not None and current.is_network)
+
     def set_visible(self, status: bool) -> None:
         """
         Set the visibility
 
         :param status: The visibility status
         """
+        if self.controller.is_live:
+            is_network = self.is_network_display()
+            self.controller.media_widget.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen, is_network)
+            audio_output = getattr(self, 'audio_output', None)
+            if audio_output is not None:
+                audio_output.setMuted(is_network and not self.settings.value('core/network display local audio'))
         self.controller.media_widget.setVisible(status)
 
     def update_ui(self) -> None:

@@ -1573,7 +1573,8 @@ def _init__capture_maindisplay_mocks(geometry: list, mocked_screenlist: MagicMoc
     )
     mocked_screenlist_instance = MagicMock()
     mocked_screenlist.return_value = mocked_screenlist_instance
-    mocked_screenlist_instance.current = MagicMock(display_geometry=mocked_display_geometry, geometry=mocked_geometry)
+    mocked_screenlist_instance.current = MagicMock(display_geometry=mocked_display_geometry, geometry=mocked_geometry,
+                                                   is_network=False)
     mocked_primary_screen = MagicMock()
     mocked_application.primaryScreen = MagicMock(return_value=mocked_primary_screen)
     slide_controller.preview_display = MagicMock()

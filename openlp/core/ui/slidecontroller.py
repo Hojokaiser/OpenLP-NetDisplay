@@ -463,6 +463,7 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
             self.mediacontroller_live_play.connect(self.media_controller.on_media_play)
             self.mediacontroller_live_pause.connect(self.media_controller.on_media_pause)
             self.mediacontroller_live_stop.connect(self.media_controller.on_media_stop)
+            self.mediacontroller_live_seek.connect(lambda position: self.media_controller.media_seek(self, position))
         else:
             getattr(self, 'slidecontroller_preview_clear').connect(self.on_clear)
 
@@ -1262,6 +1263,10 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         Creates an image of the current screen.
         """
         self.log_debug('_capture_maindisplay {text}'.format(text=self.screens.current))
+        current_screen = ScreenList().current
+        if current_screen is not None and current_screen.is_network:
+            # A network display is drawn off-screen, so it can only be captured from its window
+            return self._capture_maindisplay_window()
         # Wayland needs screenshot fallback even when OpenLP is running on X11/xcb mode.
         fallback_to_windowed = is_wayland_compositor() or \
             self.settings.value('advanced/prefer windowed screen capture')
@@ -1674,6 +1679,7 @@ class LiveController(RegistryBase, SlideController):
     mediacontroller_live_play = QtCore.Signal()
     mediacontroller_live_pause = QtCore.Signal()
     mediacontroller_live_stop = QtCore.Signal()
+    mediacontroller_live_seek = QtCore.Signal(int)
 
     def __init__(self, *args, **kwargs):
         """

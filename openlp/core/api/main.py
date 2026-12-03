@@ -22,12 +22,15 @@ Main API views for OpenLP.
 """
 
 import os
+from pathlib import Path
 
-from flask import Blueprint, send_from_directory
+from flask import Blueprint, redirect, send_from_directory
 from openlp.core.common.applocation import AppLocation
 from openlp.core.common.mime import get_mime_type
 
 main_views = Blueprint('main', __name__)
+# The tablet controller ships with OpenLP (it is not downloaded like the web remote)
+TABLET_DIRECTORY = Path(__file__).parent / 'tablet'
 
 
 @main_views.route('/', defaults={'path': ''})
@@ -109,3 +112,25 @@ def stage_assets(path, file):
     directory = AppLocation.get_section_data_path('stages')
     return send_from_directory(str(directory / path),
                                file, mimetype=get_mime_type(file))
+
+
+@main_views.route('/tablet')
+def tablet_redirect():
+    """
+    Redirect to the tablet controller's folder, so its relative links work.
+    """
+    return redirect('/tablet/')
+
+
+@main_views.route('/tablet/', defaults={'path': 'index.html'})
+@main_views.route('/tablet/<path>')
+def tablet(path):
+    """
+    Serve the tablet controller: a touch-first operator page that uses API v2.
+
+    :param path: The file name (index.html, tablet.css or tablet.js).
+    :type path: str
+    :return: The file.
+    :rtype: flask.Response
+    """
+    return send_from_directory(str(TABLET_DIRECTORY), path, mimetype=get_mime_type(path))

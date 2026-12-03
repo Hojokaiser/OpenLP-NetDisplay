@@ -46,6 +46,7 @@ from openlp.core.common.path import create_paths, resolve
 from openlp.core.common.platform import is_macosx, is_wayland_compositor, is_win
 from openlp.core.common.registry import Registry
 from openlp.core.common.settings import Settings, check_for_variant_migration
+from openlp.core.display.network.manager import NetworkDisplayManager
 from openlp.core.display.screens import ScreenList
 from openlp.core.display.webengine import init_webview_custom_schemes, set_webview_display_path
 from openlp.core.lib.filelock import FileLock
@@ -86,6 +87,8 @@ class OpenLP(QtCore.QObject, LogMixin):
             self.data_dir_lock.release()
         if hasattr(self, 'server'):
             self.server.close_server()
+        if Registry().has('network_display_manager'):
+            Registry().get('network_display_manager').stop()
         return result
 
     def run(self, args, app):
@@ -105,6 +108,8 @@ class OpenLP(QtCore.QObject, LogMixin):
         QtGui.QGuiApplication.setDesktopFileName("openlp")
         # Decide how many screens we have and their size
         screens = ScreenList.create(app)
+        # Find displays on the network (before the first time wizard, which offers them)
+        NetworkDisplayManager.get_instance().start()
         # First time checks in settings
         has_run_wizard = self.settings.value('core/has run wizard')
         if not has_run_wizard:

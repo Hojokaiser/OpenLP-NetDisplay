@@ -190,6 +190,7 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
             qUrl = QtCore.QUrl(self.display_path)
         self.set_url(qUrl)
         self.is_display = False
+        self.is_network = bool(screen and screen.is_network)
         self.scale = 1
         self.hide_mode = None
         self.__script_done = True
@@ -201,8 +202,14 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
             Registry().register_function('live_display_show', self.show_display)
             self.update_from_screen(screen)
             self.is_display = True
+            if self.is_network:
+                # A display on the network is rendered off-screen and streamed, it never covers this computer's
+                # screens. It is "shown" so that the web engine keeps drawing it.
+                self.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+                self.show()
             # Only make visible on single monitor setup if setting enabled.
-            if not start_hidden and (len(ScreenList()) > 1 or self.settings.value('core/display on monitor')):
+            elif not start_hidden and (ScreenList().physical_count > 1 or
+                                       self.settings.value('core/display on monitor')):
                 self.auto_show(screen.custom_geometry is not None)
 
     def closeEvent(self, event):
@@ -489,9 +496,9 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
         """
         Show the display
         """
-        if self.is_display:
+        if self.is_display and not self.is_network:
             # Only make visible on single monitor setup if setting enabled.
-            if len(ScreenList()) == 1 and not self.settings.value('core/display on monitor'):
+            if ScreenList().physical_count == 1 and not self.settings.value('core/display on monitor'):
                 return
         # Aborting setVisible(False) call in case the display modes are changed quickly
         self.display_watcher.unregister_event_listener(TRANSITION_END_EVENT_NAME)
@@ -507,9 +514,9 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
         :param mode: How the screen is to be hidden
         """
         log.debug('hide_display mode = {mode:d}'.format(mode=mode))
-        if self.is_display:
+        if self.is_display and not self.is_network:
             # Only make visible on single monitor setup if setting enabled.
-            if len(ScreenList()) == 1 and not self.settings.value('core/display on monitor'):
+            if ScreenList().physical_count == 1 and not self.settings.value('core/display on monitor'):
                 return
         # Aborting setVisible(False) call in case the display modes are changed quickly
         self.display_watcher.unregister_event_listener(TRANSITION_END_EVENT_NAME)
@@ -536,7 +543,7 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
         Removes the display if showing desktop
         This allows users to click though the screen even if the screen is only transparent
         """
-        if self.is_display and self.hide_mode == HideMode.Screen:
+        if self.is_display and not self.is_network and self.hide_mode == HideMode.Screen:
             self.setVisible(False)
 
     def finish_with_current_item(self):

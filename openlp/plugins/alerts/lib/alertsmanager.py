@@ -64,7 +64,7 @@ class AlertsManager(QtCore.QObject, RegistryBase, LogMixin, RegistryProperties):
         self.log_debug(f'display alert called "{text}"')
         if not text:
             return
-        if len(ScreenList()) == 1 and not self.settings.value('core/display on monitor'):
+        if ScreenList().physical_count == 1 and not self.settings.value('core/display on monitor'):
             return
         # Put alert settings together in dict that will be passed to Display in Javascript
         alert_settings = {

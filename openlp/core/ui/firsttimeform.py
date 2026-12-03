@@ -249,6 +249,7 @@ class FirstTimeForm(QtWidgets.QWizard, UiFirstTimeWizard, RegistryProperties):
         self.web = 'https://get.openlp.org/ftw/'
         self.currentIdChanged.connect(self.on_current_id_changed)
         Registry().register_function('config_screen_changed', self.screen_selection_widget.load)
+        Registry().register_function('network_screens_changed', self.screen_selection_widget.load)
         # Check if this is a re-run of the wizard.
         self.has_run_wizard = self.settings.value('core/has run wizard')
         create_paths(Path(gettempdir(), 'openlp'))
@@ -331,6 +332,7 @@ class FirstTimeForm(QtWidgets.QWizard, UiFirstTimeWizard, RegistryProperties):
         if self.theme_combo_box.currentIndex() != -1:
             self.settings.setValue('themes/global theme', self.theme_combo_box.currentText())
         Registry().remove_function('config_screen_changed', self.screen_selection_widget.load)
+        Registry().remove_function('network_screens_changed', self.screen_selection_widget.load)
         super().accept()
 
     def reject(self):
@@ -351,6 +353,7 @@ class FirstTimeForm(QtWidgets.QWizard, UiFirstTimeWizard, RegistryProperties):
                 time.sleep(0.1)
         self.application.set_normal_cursor()
         Registry().remove_function('config_screen_changed', self.screen_selection_widget.load)
+        Registry().remove_function('network_screens_changed', self.screen_selection_widget.load)
         super().reject()
 
     def _on_custom_button_clicked(self, which):

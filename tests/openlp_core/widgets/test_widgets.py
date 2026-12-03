@@ -37,6 +37,7 @@ def mocked_screens(custom_geometry):
     screen0.number = 0
     screen0.is_display = True
     screen0.is_primary = False
+    screen0.is_network = False
     screen0.geometry = QtCore.QRect(-271, -1080, 1920, 1080)
     screen0.custom_geometry = custom_geometry
     screen0.__str__.return_value = 'Screen 1'                                   # type: ignore[attr-defined]
@@ -44,6 +45,7 @@ def mocked_screens(custom_geometry):
     screen1.number = 1
     screen1.is_display = False
     screen1.is_primary = True
+    screen1.is_network = False
     screen1.geometry = QtCore.QRect(0, 0, 1366, 768)
     screen1.custom_geometry = custom_geometry
     screen1.__str__.return_value = 'Screen 2'                                   # type: ignore[attr-defined]
@@ -296,7 +298,7 @@ def test_screen_button_initialisation():
     Test the initialisation of the ScreenButton object
     """
     # GIVEN: A mocked screen object
-    screen_mock = MagicMock(spec=Screen)
+    screen_mock = MagicMock(spec=Screen, is_network=False)
     screen_mock.number = 0
     screen_mock.geometry = None
     screen_mock.__str__.return_value = 'Mocked Screen Object'                   # type: ignore[attr-defined]
@@ -372,7 +374,7 @@ def test_save_screen_not_display():
     instance = ScreenSelectionWidget()
     instance.display_group_box = MagicMock(spec=QtWidgets.QGroupBox)
     instance.custom_geometry_button = MagicMock(spec=QtWidgets.QRadioButton, **{'isChecked.return_value': False})
-    mocked_screen_object = MagicMock(spec=Screen)
+    mocked_screen_object = MagicMock(spec=Screen, is_network=False)
     mocked_screen_object.is_dislpay = True
 
     # WHEN: display_group_box isn't checked and _save_screen is called with a mocked Screen object.
@@ -391,7 +393,7 @@ def test_save_screen_display():
     instance = ScreenSelectionWidget()
     instance.display_group_box = MagicMock(spec=QtWidgets.QGroupBox)
     instance.custom_geometry_button = MagicMock(spec=QtWidgets.QRadioButton, **{'isChecked.return_value': False})
-    mocked_screen_object = MagicMock(spec=Screen)
+    mocked_screen_object = MagicMock(spec=Screen, is_network=False)
 
     # WHEN: display_group_box is checked and _save_screen is called with a mocked Screen object.
     instance.display_group_box.isChecked.return_value = True
@@ -410,7 +412,7 @@ def test_save_screen_full_screen(mocked_q_rect: MagicMock):
     instance = ScreenSelectionWidget()
     instance.display_group_box = MagicMock(spec=QtWidgets.QGroupBox)
     instance.custom_geometry_button = MagicMock(spec=QtWidgets.QRadioButton)
-    mocked_screen_object = MagicMock(spec=Screen)
+    mocked_screen_object = MagicMock(spec=Screen, is_network=False)
 
     # WHEN: custom_geometry_button isn't checked and _save_screen is called with a mocked Screen object.
     instance.custom_geometry_button.isChecked.return_value = False
@@ -433,7 +435,7 @@ def test_save_screen_custom_geometry(mocked_q_rect: MagicMock):
     instance.top_spin_box = MagicMock(spec=QtWidgets.QSpinBox, **{'value.return_value': 200})
     instance.width_spin_box = MagicMock(spec=QtWidgets.QSpinBox, **{'value.return_value': 300})
     instance.height_spin_box = MagicMock(spec=QtWidgets.QSpinBox, **{'value.return_value': 400})
-    mocked_screen_object = MagicMock(spec=Screen)
+    mocked_screen_object = MagicMock(spec=Screen, is_network=False)
 
     # WHEN: custom_geometry_button is checked and _save_screen is called with a mocked Screen object.
     instance.custom_geometry_button.isChecked.return_value = True
@@ -513,7 +515,7 @@ def test_on_identify_button_clicked():
     """
     # GIVEN: A ScreenSelectionWidget and a bunch o' mocks
     instance = ScreenSelectionWidget()
-    mocked_screen = MagicMock()
+    mocked_screen = MagicMock(is_network=False)
     mocked_screen.geometry.x.return_value = 0
     mocked_screen.geometry.y.return_value = 0
     mocked_screen.geometry.width.return_value = 1920

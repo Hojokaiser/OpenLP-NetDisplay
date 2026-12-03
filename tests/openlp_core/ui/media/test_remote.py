@@ -26,7 +26,8 @@ from unittest.mock import MagicMock
 
 from openlp.core.api import app as flask_app
 from openlp.core.common.registry import Registry
-from openlp.core.ui.media.remote import media_play, media_pause, media_stop, register_views
+from openlp.core.ui.media.remote import media_play, media_pause, media_seek, media_status, media_stop, \
+    register_views
 
 
 def test_media_play_valid(settings):
@@ -184,3 +185,65 @@ def test_register():
     assert 'v2-media-controller.media_play' in flask_app.view_functions, 'we should the play defined'
     assert 'v2-media-controller.media_pause' in flask_app.view_functions, 'we should the pause defined'
     assert 'v2-media-controller.media_stop' in flask_app.view_functions, 'we should the stop defined'
+    assert 'v2-media-controller.media_seek' in flask_app.view_functions, 'we should the seek defined'
+    assert 'v2-media-controller.media_status' in flask_app.view_functions, 'we should the status defined'
+
+
+def _media_live_controller(name='media'):
+    service_item = MagicMock()
+    service_item.name = name
+    live_controller = MagicMock()
+    live_controller.service_item = service_item
+    live_controller.media_play_item.length = 60000
+    live_controller.media_player.media_player.position.return_value = 12000
+    live_controller.media_player.media_player.isPlaying.return_value = True
+    Registry().register('live_controller', live_controller)
+    return live_controller
+
+
+def test_media_seek(settings):
+    """
+    Test that a seek request is passed to the live controller
+    """
+    # GIVEN: Media is live
+    settings.setValue('api/authentication enabled', False)
+    live_controller = _media_live_controller()
+    # WHEN: A seek to 30 s is requested
+    with flask_app.test_request_context(json={'position': 30000}):
+        ret = media_seek()
+    # THEN: The live controller is asked to seek
+    live_controller.mediacontroller_live_seek.emit.assert_called_once_with(30000)
+    assert ret[1] == 202
+
+
+@pytest.mark.parametrize('body', [{}, {'position': 'soon'}])
+def test_media_seek_bad_request(settings, body):
+    """
+    Test that a seek without a valid position is refused
+    """
+    settings.setValue('api/authentication enabled', False)
+    _media_live_controller()
+    with flask_app.test_request_context(json=body):
+        with pytest.raises(Exception) as error:
+            media_seek()
+    assert '400' in str(error.value)
+
+
+def test_media_status(settings):
+    """
+    Test that the media status reports position, length and playing
+    """
+    _media_live_controller()
+    with flask_app.test_request_context():
+        status = media_status().get_json()
+    assert status == {'is_media': True, 'position': 12000, 'length': 60000, 'playing': True}
+
+
+def test_media_status_not_media(settings):
+    """
+    Test that the media status of a song is empty
+    """
+    _media_live_controller('songs')
+    with flask_app.test_request_context():
+        status = media_status().get_json()
+    assert status == {'is_media': False, 'position': 0, 'length': 0, 'playing': False}

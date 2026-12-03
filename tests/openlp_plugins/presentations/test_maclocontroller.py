@@ -365,7 +365,7 @@ def test_start_presentation(MockedRegistry: MagicMock, MockedScreenList: MagicMo
     """
     # GIVEN: a mocked client, and multiple screens
     mocked_screen_list = MagicMock()
-    mocked_screen_list.__len__.return_value = 2
+    mocked_screen_list.physical_count = 2
     mocked_registry = MagicMock()
     mocked_main_window = MagicMock()
     MockedScreenList.return_value = mocked_screen_list

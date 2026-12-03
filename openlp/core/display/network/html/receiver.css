@@ -1,0 +1,50 @@
+/* OpenLP Receiver TV web app. GPL v3 or later. */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: none;
+}
+#stage { position: fixed; inset: 0; background: #000; }
+#stage > video, #stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
+/* Background layer: picture or looping video; cross-fades between items. */
+.bg { z-index: 1; opacity: 0; transition: opacity .5s linear; }
+.bg.visible { opacity: 1; }
+#bgimage { object-fit: cover; }
+/* Words layer / live picture: two images, the new one fades in over the old one. */
+.frame { z-index: 2; opacity: 0; transition: opacity .3s linear; }
+.frame.visible { opacity: 1; }
+#media { z-index: 3; background: #000; }
+#black { position: absolute; inset: 0; z-index: 4; background: #000; transition: opacity .25s linear; opacity: 1; }
+#black.off { opacity: 0; pointer-events: none; }
+.hidden { display: none !important; }
+#sound {
+  position: absolute; z-index: 5; left: 50%; bottom: 8%; transform: translateX(-50%);
+  padding: .8em 1.6em; border-radius: .6em; background: rgba(0, 0, 0, .75);
+  font-size: 2.2vw; border: 2px solid rgba(255, 255, 255, .6);
+}
+#prep {
+  position: absolute; z-index: 6; left: 1.5vw; bottom: 1.5vw; padding: .4em .8em; border-radius: .4em;
+  background: rgba(0, 0, 0, .6); color: #ccc; font-size: 1.2vw;
+}
+#status {
+  position: absolute; z-index: 6; right: 1.5vw; bottom: 1.5vw; padding: .4em .8em; border-radius: .4em;
+  background: rgba(0, 0, 0, .6); color: #ccc; font-size: 1.3vw; transition: opacity .5s;
+}
+#status.ok { opacity: 0; }
+
+#identify { position: absolute; left: 0; right: 0; top: 0; padding: 2vh 0; display: none; z-index: 50;
+  background: #0c0; color: #000; font: bold 6vh sans-serif; text-align: center; border-bottom: 0.6vh solid #000; }
+#identify.shown { display: block; }

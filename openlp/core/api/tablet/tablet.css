@@ -1,0 +1,97 @@
+/* OpenLP tablet controller. GPL v3 or later. Colours come from the theme variables only, so a skin is one block. */
+:root, [data-theme="dark"] {
+  --bg: #14161a; --panel: #1d2026; --raised: #272b33; --text: #eef0f3; --muted: #9aa3ae;
+  --accent: #3d8bfd; --accent-text: #fff; --live: #e5484d; --ok: #30a46c; --border: #333944; --focus: #ffd60a;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #fff; --raised: #e9ecf1; --text: #16181d; --muted: #5b6472;
+  --accent: #1f6feb; --accent-text: #fff; --live: #d1242f; --ok: #1a7f37; --border: #d0d5dd; --focus: #b35900;
+}
+[data-theme="contrast"] {
+  --bg: #000; --panel: #000; --raised: #000; --text: #fff; --muted: #fff;
+  --accent: #ffff00; --accent-text: #000; --live: #00ffff; --ok: #00ff00; --border: #fff; --focus: #ff00ff;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font: 17px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; user-select: none;
+}
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+.bar {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  padding-top: max(10px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--live); display: inline-block; }
+.dot.on { background: var(--ok); }
+.segmented { display: flex; margin: 0 auto; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.seg { min-width: 88px; min-height: 48px; padding: 0 14px; background: var(--raised); border: 0;
+  border-right: 1px solid var(--border); }
+.seg:last-child { border-right: 0; }
+.seg.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.tools { display: flex; gap: 8px; align-items: center; }
+.icon-btn, select, input[type="search"], .login input {
+  min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--raised);
+}
+
+.layout { flex: 1; display: grid; grid-template-columns: minmax(240px, 30%) 1fr; gap: 12px; padding: 12px; min-height: 0; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px;
+  display: flex; flex-direction: column; min-height: 0; }
+.panel h2 { margin: 2px 4px 10px; font-size: 1.05rem; color: var(--muted); font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+.list li { min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 6px;
+  border-radius: 12px; background: var(--raised); border: 2px solid transparent; }
+.list li.live { border-color: var(--live); }
+.list li .meta { color: var(--muted); font-size: .85rem; margin-left: auto; text-transform: capitalize; }
+.row { display: flex; gap: 8px; margin-top: 8px; }
+.btn { flex: 1; min-height: 52px; border-radius: 12px; border: 1px solid var(--border); background: var(--raised); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.slides { flex: 1; overflow-y: auto; display: grid; gap: 10px; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.slide { position: relative; min-height: 96px; padding: 12px 12px 12px 44px; border-radius: 12px; text-align: left;
+  background: var(--raised); border: 3px solid transparent; white-space: pre-line; overflow: hidden; }
+.slide img { width: 100%; display: block; border-radius: 6px; margin-top: 4px; }
+.slide .tag { position: absolute; left: 10px; top: 10px; font-weight: 700; color: var(--muted); }
+.slide.live { border-color: var(--live); }
+.slide.live .tag { color: var(--live); }
+
+.media { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.media .btn { flex: 0 0 auto; padding: 0 16px; }
+.media input[type="range"] { flex: 1; min-width: 160px; height: 44px; accent-color: var(--accent); }
+.time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 110px; text-align: right; }
+
+.big-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.nav-btn { min-height: 88px; font-size: 1.4rem; font-weight: 700; border-radius: 16px;
+  border: 1px solid var(--border); background: var(--raised); }
+.nav-btn:last-child { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.nav-btn:active, .btn:active, .seg:active { transform: scale(.98); }
+
+.drawer { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; flex-direction: column;
+  align-items: center; padding: 24px; z-index: 10; }
+.drawer-head { display: flex; gap: 8px; width: min(820px, 100%); }
+.drawer-head input { flex: 1; }
+.results { width: min(820px, 100%); margin-top: 12px; background: var(--panel); border-radius: 16px; padding: 10px;
+  border: 1px solid var(--border); }
+.results li button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel); }
+.results li .title { flex: 1; }
+.login { margin: auto; display: flex; flex-direction: column; gap: 10px; width: min(380px, 100%); padding: 20px;
+  background: var(--panel); border-radius: 16px; border: 1px solid var(--border); }
+.error { color: var(--live); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--raised);
+  border: 1px solid var(--border); padding: 12px 18px; border-radius: 12px; z-index: 20; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .service .list { max-height: 28vh; }
+  .seg { min-width: 0; padding: 0 10px; }
+  .tools select { display: none; }
+}

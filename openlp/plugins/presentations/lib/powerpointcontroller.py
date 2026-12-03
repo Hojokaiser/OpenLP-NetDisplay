@@ -165,13 +165,43 @@ class PowerpointDocument(PresentationDocument):
             log.debug('Loaded presentation %s', self.presentation.FullName)
             self.export_presentation_data()
             # Make sure powerpoint doesn't steal focus, unless we're on a single screen setup
-            if len(ScreenList()) > 1:
+            if ScreenList().physical_count > 1:
                 Registry().get('main_window').activateWindow()
             return True
         except (AttributeError, pywintypes.com_error):
             log.exception('Exception caught while loading Powerpoint presentation')
             trace_error_handler(log)
             return False
+
+    def export_slide_images(self, folder, width, height):
+        """
+        Export every visible slide as a PNG picture for displays on the network (see PresentationDocument)
+
+        :param Path folder: Where to write ``slide1.png``, ``slide2.png``, ...
+        :param int width: The width of the pictures in pixels
+        :param int height: The height of the pictures in pixels
+        :rtype: list[Path] | None
+        """
+        try:
+            # Keep the slide's aspect ratio inside the display
+            slide_ratio = self.presentation.PageSetup.SlideWidth / self.presentation.PageSetup.SlideHeight
+            if width / height < slide_ratio:
+                image_width, image_height = width, round(width / slide_ratio)
+            else:
+                image_width, image_height = round(height * slide_ratio), height
+            paths = []
+            key = 1
+            for num in range(self.presentation.Slides.Count):
+                slide = self.presentation.Slides(num + 1)
+                if not slide.SlideShowTransition.Hidden:
+                    path = folder / f'slide{key:d}.png'
+                    slide.Export(str(path), 'png', image_width, image_height)
+                    paths.append(path)
+                    key += 1
+            return paths
+        except Exception:
+            log.exception('Could not export the slides as pictures')
+            return None
 
     def export_presentation_data(self):
         """
@@ -266,7 +296,7 @@ class PowerpointDocument(PresentationDocument):
         self.presentation = None
         self.controller.remove_doc(self)
         # Make sure powerpoint doesn't steal focus, unless we're on a single screen setup
-        if len(ScreenList()) > 1:
+        if ScreenList().physical_count > 1:
             Registry().get('main_window').activateWindow()
 
     def is_loaded(self):
@@ -333,7 +363,7 @@ class PowerpointDocument(PresentationDocument):
         if self.presentation_hwnd:
             win32gui.FlashWindowEx(self.presentation_hwnd, win32con.FLASHW_STOP, 0, 0)
         # Make sure powerpoint doesn't steal focus, unless we're on a single screen setup
-        if len(ScreenList()) > 1:
+        if ScreenList().physical_count > 1:
             Registry().get('main_window').activateWindow()
 
     def blank_screen(self):
@@ -450,7 +480,7 @@ class PowerpointDocument(PresentationDocument):
                 except Exception as e:
                     log.exception('Caught exception while running BringWindowToTop in start_presentation. %s', e)
             # Make sure powerpoint doesn't steal focus, unless we're on a single screen setup
-            if len(ScreenList()) > 1:
+            if ScreenList().physical_count > 1:
                 Registry().get('main_window').activateWindow()
 
         def close_powerpoint_ghost_window(self, size):
@@ -694,7 +724,7 @@ class PowerpointDocument(PresentationDocument):
         if self.presentation_hwnd:
             win32gui.FlashWindowEx(self.presentation_hwnd, win32con.FLASHW_STOP, 0, 0)
         # Make sure powerpoint doesn't steal focus, unless we're on a single screen setup
-        if len(ScreenList()) > 1:
+        if ScreenList().physical_count > 1:
             Registry().get('main_window').activateWindow()
         return past_end
 

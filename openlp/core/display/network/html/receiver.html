@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- OpenLP Receiver TV web app. GPL v3 or later. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenLP Receiver</title>
+  <link rel="stylesheet" href="receiver.css">
+</head>
+<body>
+  <div id="stage">
+    <!-- background layer: a picture, or one of two looping videos (two so the next one can be
+         loaded while the current one plays, then cross-faded) -->
+    <img id="bgimage" class="bg" alt="">
+    <video id="background" class="bg" muted loop playsinline preload="auto"></video>
+    <video id="background2" class="bg" muted loop playsinline preload="auto"></video>
+    <!-- words layer (cached) or live picture from OpenLP, double buffered -->
+    <img id="frame0" class="frame" alt="">
+    <img id="frame1" class="frame" alt="">
+    <video id="media" playsinline preload="auto"></video>
+    <div id="black"></div>
+    <div id="sound" class="hidden">Press OK for sound</div>
+    <div id="prep" class="hidden"></div>
+    <div id="status">Connecting&hellip;</div>
+  </div>
+  <script src="receiver.js"></script>
+</body>
+</html>

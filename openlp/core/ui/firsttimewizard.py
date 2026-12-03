@@ -158,6 +158,7 @@ class UiFirstTimeWizard(object):
         self.screen_page_layout = QtWidgets.QFormLayout(self.screen_page)
         self.screen_selection_widget = ScreenSelectionWidget(self, ScreenList())
         self.screen_selection_widget.use_simple_view()
+        self.screen_selection_widget.prefer_network_display = True
         self.screen_selection_widget.load()
         self.screen_page_layout.addRow(self.screen_selection_widget)
         first_time_wizard.setPage(FirstTimePage.ScreenConfig, self.screen_page)
@@ -334,7 +335,8 @@ class UiFirstTimeWizard(object):
                                                'You can also change these settings after the Wizard.'))
         self.screen_page.setTitle(translate('OpenLP.FirstTimeWizard', 'Displays'))
         self.screen_page.setSubTitle(translate('OpenLP.FirstTimeWizard',
-                                               'Choose the main display screen for OpenLP.'))
+                                               'Choose the main display screen for OpenLP. No second monitor? '
+                                               'TVs and other displays on this network are listed here too.'))
         self.songs_check_box.setText(translate('OpenLP.FirstTimeWizard', 'Songs'))
         self.custom_check_box.setText(
             translate('OpenLP.FirstTimeWizard',

@@ -241,6 +241,19 @@ class PresentationDocument(object):
         """
         return 0
 
+    def export_slide_images(self, folder, width, height):
+        """
+        Export every slide as a picture of the given size, for displays on the network. Controllers that can do this
+        override it; the default exports nothing and the slide thumbnails are used instead.
+
+        :param Path folder: Where to write ``slide1.png``, ``slide2.png``, ...
+        :param int width: The width of the pictures in pixels
+        :param int height: The height of the pictures in pixels
+        :return: The pictures, one per slide, or None if the controller can not export pictures
+        :rtype: list[Path] | None
+        """
+        return None
+
     def goto_slide(self, slide_no):
         """
         Jumps directly to the requested slide.

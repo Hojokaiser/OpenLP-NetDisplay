@@ -472,7 +472,7 @@ class ImpressDocument(PresentationDocument):
             self.control.activate()
             self.goto_slide(1)
         # Make sure impress doesn't steal focus, unless we're on a single screen setup
-        if len(ScreenList()) > 1:
+        if ScreenList().physical_count > 1:
             Registry().get('main_window').activateWindow()
 
     def get_slide_number(self):
@@ -486,6 +486,35 @@ class ImpressDocument(PresentationDocument):
         Return the total number of slides.
         """
         return self.document.getDrawPages().getCount()
+
+    def export_slide_images(self, folder, width, height):
+        """
+        Export every slide as a PNG picture for displays on the network (see PresentationDocument)
+
+        :param Path folder: Where to write ``slide1.png``, ``slide2.png``, ...
+        :param int width: The width of the pictures in pixels
+        :param int height: The height of the pictures in pixels
+        :rtype: list[Path] | None
+        """
+        try:
+            pages = self.document.getDrawPages()
+            exporter = self.controller.manager.createInstance('com.sun.star.drawing.GraphicExportFilter')
+            size = (self.controller.create_property('PixelWidth', width),
+                    self.controller.create_property('PixelHeight', height))
+            # Through COM (Windows) a tuple of properties is a sequence; through UNO it has to be typed
+            filter_data = size if is_win() else uno.Any('[]com.sun.star.beans.PropertyValue', size)
+            paths = []
+            for index in range(pages.getCount()):
+                path = folder / 'slide{number:d}.png'.format(number=index + 1)
+                exporter.setSourceDocument(pages.getByIndex(index))
+                exporter.filter((self.controller.create_property('URL', path.as_uri()),
+                                 self.controller.create_property('MediaType', 'image/png'),
+                                 self.controller.create_property('FilterData', filter_data)))
+                paths.append(path)
+            return paths
+        except Exception:
+            log.exception('Could not export the slides as pictures')
+            return None
 
     def goto_slide(self, slide_no):
         """

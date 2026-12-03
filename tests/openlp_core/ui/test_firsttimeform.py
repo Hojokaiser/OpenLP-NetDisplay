@@ -185,7 +185,8 @@ def test_set_defaults(mock_settings):
         mocked_restart.assert_called_once()
         assert 'https://get.openlp.org/ftw/' == frw.web, 'The default URL should be set'
         mocked_currentIdChanged.connect.assert_called_once_with(frw.on_current_id_changed)
-        mocked_register_function.assert_called_once_with('config_screen_changed', frw.screen_selection_widget.load)
+        mocked_register_function.assert_any_call('config_screen_changed', frw.screen_selection_widget.load)
+        mocked_register_function.assert_any_call('network_screens_changed', frw.screen_selection_widget.load)
         mocked_settings.value.assert_has_calls([call('core/has run wizard')])
         mocked_gettempdir.assert_called_once()
         mocked_create_paths.assert_called_once_with(Path('temp', 'openlp'))

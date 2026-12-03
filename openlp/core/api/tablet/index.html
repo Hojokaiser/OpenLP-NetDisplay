@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  OpenLP tablet controller. GPL v3 or later (see openlp/core/api/tablet/tablet.js).
+  Uses OpenLP's API v2 and its state websocket only.
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14161a">
+  <title>OpenLP</title>
+  <link rel="stylesheet" href="tablet.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span id="connection" class="dot" title="Connection"></span>OpenLP</div>
+    <div class="segmented" role="group" aria-label="Display">
+      <button data-display="show" class="seg" title="Show the live slide">Show</button>
+      <button data-display="blank" class="seg" title="Black screen">Blank</button>
+      <button data-display="theme" class="seg" title="Show the theme only">Theme</button>
+      <button data-display="desktop" class="seg" title="Hide the display">Desktop</button>
+    </div>
+    <div class="tools">
+      <button id="search-open" class="icon-btn" title="Search songs, Bibles and custom slides">Search</button>
+      <select id="theme-select" aria-label="Colours">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="contrast">High contrast</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel service" aria-label="Service">
+      <h2>Service</h2>
+      <ol id="service-list" class="list"></ol>
+      <div class="row">
+        <button id="service-prev" class="btn">&#9650; Item</button>
+        <button id="service-next" class="btn">Item &#9660;</button>
+      </div>
+    </section>
+
+    <section class="panel live" aria-label="Live">
+      <h2 id="live-title">Nothing live</h2>
+      <div id="slides" class="slides"></div>
+      <div id="media" class="media hidden">
+        <button id="media-play" class="btn">&#9654; Play</button>
+        <button id="media-pause" class="btn">&#10074;&#10074; Pause</button>
+        <button id="media-stop" class="btn">&#9632; Stop</button>
+        <input id="media-seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+        <span id="media-time" class="time">0:00 / 0:00</span>
+      </div>
+      <div class="big-nav">
+        <button id="slide-prev" class="nav-btn" aria-label="Previous slide">&#10094; Previous</button>
+        <button id="slide-next" class="nav-btn" aria-label="Next slide">Next &#10095;</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="search" class="drawer hidden" role="dialog" aria-label="Search">
+    <div class="drawer-head">
+      <select id="search-plugin" aria-label="Where to search">
+        <option value="songs">Songs</option>
+        <option value="bibles">Bibles</option>
+        <option value="custom">Custom slides</option>
+      </select>
+      <input id="search-text" type="search" placeholder="Search…" autocomplete="off">
+      <button id="search-close" class="icon-btn" aria-label="Close">&#10005;</button>
+    </div>
+    <ul id="search-results" class="list results"></ul>
+  </div>
+
+  <div id="login" class="drawer hidden" role="dialog" aria-label="Log in">
+    <form id="login-form" class="login">
+      <h2>Log in to OpenLP</h2>
+      <input id="login-user" autocomplete="username" placeholder="User name">
+      <input id="login-pass" type="password" autocomplete="current-password" placeholder="Password">
+      <button class="btn primary" type="submit">Log in</button>
+      <p id="login-error" class="error hidden">The user name or password is wrong.</p>
+    </form>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="tablet.js"></script>
+</body>
+</html>

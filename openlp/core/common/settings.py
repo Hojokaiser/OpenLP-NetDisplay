@@ -377,6 +377,14 @@ class Settings(QtCore.QSettings):
         # The other display settings (display position and dimensions) are defined in the ScreenList class due to a
         # circular dependency.
         'core/display on monitor': False,
+        'core/network displays enabled': True,
+        'core/network display port': 4318,
+        'core/network display name': '',
+        'core/network display server id': '',
+        'core/network display mirror': False,
+        'core/network display local audio': False,
+        'core/network display jpeg quality': 85,
+        'core/network display caching': True,
         'core/override position': False,
         'core/monitor': {},
         'core/application version': '0.0',

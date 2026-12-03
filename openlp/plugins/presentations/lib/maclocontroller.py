@@ -226,7 +226,7 @@ class MacLODocument(PresentationDocument):
         log.debug('start presentation LibreOffice')
         self.client.start_presentation()
         # Make sure impress doesn't steal focus, unless we're on a single screen setup
-        if len(ScreenList()) > 1:
+        if ScreenList().physical_count > 1:
             Registry().get('main_window').activateWindow()
 
     def get_slide_number(self):

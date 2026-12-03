@@ -22,7 +22,7 @@
 The :mod:`~openlp.core.ui.media` module contains various API endpoints
 """
 import logging
-from flask import abort, Blueprint
+from flask import abort, Blueprint, jsonify, request
 
 from openlp.core.api import app
 from openlp.core.api.lib import login_required
@@ -73,6 +73,40 @@ def media_stop():
     if status:
         return '', 202
     abort(400)
+
+
+@v2_media.route('/seek', methods=['POST'])
+@login_required
+def media_seek():
+    """
+    Move the live media to a position: ``{"position": milliseconds}``
+    """
+    log.debug('media_seek')
+    live = Registry().get('live_controller')
+    data = request.json or {}
+    if live.service_item is None or live.service_item.name != 'media':
+        abort(400)
+    try:
+        position = int(data.get('position'))
+    except (TypeError, ValueError):
+        abort(400)
+    live.mediacontroller_live_seek.emit(max(0, position))
+    return '', 202
+
+
+@v2_media.route('/status')
+def media_status():
+    """
+    The state of the live media: position and length in milliseconds, and whether it plays
+    """
+    live = Registry().get('live_controller')
+    play_item = live.media_play_item
+    player = getattr(getattr(live, 'media_player', None), 'media_player', None)
+    is_media = live.service_item is not None and live.service_item.name == 'media'
+    return jsonify({'is_media': is_media,
+                    'position': int(player.position()) if is_media and player is not None else 0,
+                    'length': int(play_item.length or 0) if is_media else 0,
+                    'playing': bool(is_media and player is not None and player.isPlaying())})
 
 
 def register_views():

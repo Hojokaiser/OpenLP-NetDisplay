@@ -47,6 +47,16 @@ SCREENS_LAYOUT_STYLE = """
 """
 
 
+def network_display_manager():
+    """
+    The network display manager, or None when there is none (for example before the Registry exists)
+    """
+    registry = Registry()
+    if hasattr(registry, 'service_list') and registry.has('network_display_manager'):
+        return registry.get('network_display_manager')
+    return None
+
+
 class ProxyWidget(QtWidgets.QGroupBox):
     """
     A proxy settings widget that implements loading and saving its settings.
@@ -197,6 +207,8 @@ class ScreenButton(QtWidgets.QPushButton):
             self.setText(str(screen) + '\n' + screen_size_text)
         else:
             self.setText(str(screen))
+        if screen.is_network and not screen.is_online:
+            self.setText(self.text() + '\n' + translate('OpenLP.ScreenButton', 'not connected'))
         self.screen = screen
 
 
@@ -204,6 +216,10 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
     def __init__(self, parent=None, screens=None):
         super().__init__(parent)
         self.current_screen = None
+        # In the first time wizard a display found on the network becomes the display when this computer has only one
+        # screen, until the user chooses a screen.
+        self.prefer_network_display = False
+        self.user_has_chosen = False
         self.identify_labels = []
         self.screens = screens or []
         self.timer = QtCore.QTimer()
@@ -286,6 +302,12 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         self.screen_button_group.setExclusive(True)
         self.screen_button_group.setObjectName('screen_button_group')
         self.layout.addLayout(self.identify_layout)
+        self.network_label = QtWidgets.QLabel(self)
+        self.network_label.setObjectName('network_label')
+        self.network_label.setWordWrap(True)
+        self.network_label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
+        self.network_label.setOpenExternalLinks(True)
+        self.layout.addWidget(self.network_label)
         self.layout.addStretch()
 
         # Signals and slots
@@ -327,6 +349,7 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             self.use_screen_check_box.setChecked(True)
             self.display_group_box.setChecked(True)
         else:
+            self.user_has_chosen = True
             for screen in self.screens:
                 screen.is_display = False
             self.current_screen.is_display = True
@@ -342,8 +365,9 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             return
         screen.is_display = self.display_group_box.isChecked()
         if self.custom_geometry_button.isChecked():
-            screen.custom_geometry = QtCore.QRect(self.left_spin_box.value(), self.top_spin_box.value(),
-                                                  self.width_spin_box.value(), self.height_spin_box.value())
+            # A network display has no position, only a size
+            left, top = (0, 0) if screen.is_network else (self.left_spin_box.value(), self.top_spin_box.value())
+            screen.custom_geometry = QtCore.QRect(left, top, self.width_spin_box.value(), self.height_spin_box.value())
         else:
             screen.custom_geometry = None
 
@@ -362,6 +386,10 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         spin_box.setValue(value)
 
     def load(self):
+        previous_screen = self.current_screen
+        if previous_screen is not None:
+            self._save_screen(previous_screen)
+        self._prefer_network_display()
         # Remove all the existing items in the layout
         while self.screen_frame_layout.count() > 0:
             item = self.screen_frame_layout.takeAt(0)
@@ -374,23 +402,64 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             del item
         # Add the existing screens into the frame
         self.screen_frame_layout.addStretch()
+        self.current_screen = None
+        buttons = []
         for screen in self.screens:
             screen_button = ScreenButton(self.screen_frame, screen)
             screen_button.clicked.connect(self.on_screen_button_clicked)
             self.screen_frame_layout.addWidget(screen_button)
             self.screen_button_group.addButton(screen_button)
-            if screen.number == 0:
-                screen_button.click()
+            buttons.append(screen_button)
         self.screen_frame_layout.addStretch()
+        # Keep the screen the user was looking at selected when the list is refreshed (network displays come and go)
+        selected = [button for button in buttons if button.screen is previous_screen] or \
+            [button for button in buttons if self.prefer_network_display and button.screen.is_display] or \
+            [button for button in buttons if button.screen.number == 0]
+        if selected:
+            selected[0].click()
+        self._update_network_label()
+
+    def _prefer_network_display(self):
+        """
+        In the first time wizard, on a computer with one screen, use the first display found on the network
+        """
+        if not self.prefer_network_display or self.user_has_chosen or not hasattr(self.screens, 'network_screens'):
+            return
+        network_screens = [screen for screen in self.screens.network_screens if screen.is_online]
+        if self.screens.physical_count == 1 and network_screens and \
+                not any(screen.is_display for screen in self.screens.network_screens):
+            for screen in self.screens:
+                screen.is_display = False
+            network_screens[0].is_display = True
+
+    def _update_network_label(self):
+        """
+        Tell the user how to add a display on the network
+        """
+        manager = network_display_manager()
+        if manager is None:
+            self.network_label.setVisible(False)
+            return
+        if not manager.is_running():
+            text = manager.error or translate('OpenLP.ScreensTab', 'Displays on the network are switched off.')
+        else:
+            links = ', '.join('<a href="{url}">{url}</a>'.format(url=url) for url in manager.urls())
+            text = translate('OpenLP.ScreensTab',
+                             'Displays on the network (TVs, projectors, computers running the OpenLP receiver) appear '
+                             'here when they are switched on. To use a TV or any device with a web browser, open '
+                             '{links} on it.').format(links=links)
+        self.network_label.setText(text)
+        self.network_label.setVisible(True)
 
     def save(self):
         """
         Save the screen settings
         """
         self._save_screen(self.current_screen)
-        screen_settings = {}
-        for screen in self.screens:
-            screen_settings[screen.number] = screen.to_dict()
+        if hasattr(self.screens, 'screen_settings_dict'):
+            screen_settings = self.screens.screen_settings_dict()
+        else:
+            screen_settings = {screen.number: screen.to_dict() for screen in self.screens}
         Registry().get('settings').setValue('core/screens', screen_settings)
         # On save update the screens as well
 
@@ -416,6 +485,10 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         Display a widget on every screen for 5 seconds
         """
         for screen in self.screens:
+            if screen.is_network:
+                if network_display_manager() is not None:
+                    network_display_manager().identify(screen)
+                continue
             label = QtWidgets.QLabel(None)
             label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             label.setText(str(screen))
@@ -453,4 +526,8 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             self.width_spin_box.setValue(screen.geometry.width())
             self.height_spin_box.setValue(screen.geometry.height())
 
+        self.left_spin_box.setVisible(not screen.is_network)
+        self.top_spin_box.setVisible(not screen.is_network)
+        self.left_label.setVisible(not screen.is_network)
+        self.top_label.setVisible(not screen.is_network)
         self.current_screen = screen

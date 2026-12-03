@@ -442,6 +442,7 @@ def test_unblank_screen(presentation_setup):
     with patch('openlp.plugins.presentations.lib.powerpointcontroller.ScreenList') as mocked_screen_list:
         mocked_screen_list_ret = MagicMock()
         mocked_screen_list_ret.screen_list = [1]
+        mocked_screen_list_ret.physical_count = 1
         mocked_screen_list.return_value = mocked_screen_list_ret
         doc = PowerpointDocument(MagicMock(), MagicMock())
         doc.presentation = MagicMock()
@@ -831,7 +832,7 @@ def test_close_presentation_with_ghost_window(mocked_registry, mocked_screen_lis
     mocked_registry.return_value = mocked_registry_instance
     mocked_main_window = MagicMock()
     mocked_registry_instance.get.return_value = mocked_main_window
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
 
     # WHEN: Calling close_presentation
     with patch.object(doc, '_get_QRect_from_current_powerpoint_window_position') as mocked_get_qrect, \
@@ -869,7 +870,7 @@ def test_close_presentation_without_ghost_window(mocked_registry, mocked_screen_
     mocked_registry.return_value = mocked_registry_instance
     mocked_main_window = MagicMock()
     mocked_registry_instance.get.return_value = mocked_main_window
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
 
     # WHEN: Calling close_presentation
     with patch.object(doc, 'close_powerpoint_ghost_window') as mocked_close_ghost:
@@ -904,7 +905,7 @@ def test_close_presentation_no_current_window_position(mocked_registry, mocked_s
     mocked_registry.return_value = mocked_registry_instance
     mocked_main_window = MagicMock()
     mocked_registry_instance.get.return_value = mocked_main_window
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
 
     # WHEN: Calling close_presentation
     with patch.object(doc, '_get_QRect_from_current_powerpoint_window_position') as mocked_get_qrect, \
@@ -940,7 +941,7 @@ def test_close_presentation_with_exception(mocked_registry, mocked_screen_list,
     mocked_registry_instance = MagicMock()
     mocked_registry.return_value = mocked_registry_instance
     mocked_registry_instance.get.return_value = MagicMock()
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
 
     # WHEN: Calling close_presentation and expecting exception to be handled
     with patch('openlp.plugins.presentations.lib.powerpointcontroller.log') as mocked_log, \
@@ -969,7 +970,7 @@ def test_close_presentation_no_presentation(mocked_registry, mocked_screen_list,
     mocked_registry_instance = MagicMock()
     mocked_registry.return_value = mocked_registry_instance
     mocked_registry_instance.get.return_value = MagicMock()
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
 
     # WHEN: Calling close_presentation
     with patch('openlp.plugins.presentations.lib.powerpointcontroller.log') as mocked_log:
@@ -1014,7 +1015,7 @@ def test_start_presentation_success(mocked_registry, mocked_screen_list,
     mocked_geometry.y.return_value = 0
     mocked_geometry.width.return_value = 1920
     mocked_geometry.height.return_value = 1080
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
     mocked_screen = mocked_screen_list.return_value.current
     mocked_screen.custom_geometry = None
     mocked_screen.display_geometry = mocked_geometry
@@ -1045,6 +1046,7 @@ def test_start_presentation_failure(mocked_registry, mocked_screen_list,
     """
     # GIVEN: A PowerPointDocument instance with failing SlideShowSettings.Run()
     doc = PowerpointDocument(MagicMock(), MagicMock())
+    mocked_screen_list.return_value.physical_count = 1
     mocked_slide_show_settings = MagicMock()
     mocked_slide_show_settings.Run.side_effect = AttributeError('Mocked failure')
     mocked_presentation = MagicMock()
@@ -1104,7 +1106,7 @@ def test_start_presentation_non_fullscreen(mocked_registry, mocked_screen_list,
     mocked_main_window.activateWindow = MagicMock()
     mocked_settings.value.return_value = QtCore.Qt.CheckState.Unchecked
     mocked_geometry = MagicMock()
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
     mocked_screen = mocked_screen_list.return_value.current
     mocked_screen.custom_geometry = object()
     mocked_screen.display_geometry = mocked_geometry
@@ -1150,7 +1152,7 @@ def test_start_presentation_no_ppt_window(mocked_registry, mocked_screen_list,
     mocked_main_window.activateWindow = MagicMock()
     mocked_settings.value.return_value = QtCore.Qt.CheckState.Unchecked
     mocked_geometry = MagicMock()
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
     mocked_screen = mocked_screen_list.return_value.current
     mocked_screen.custom_geometry = None
     mocked_screen.display_geometry = mocked_geometry
@@ -1199,7 +1201,7 @@ def test_start_presentation_bring_to_top_fails(mocked_registry, mocked_screen_li
     mocked_geometry.y.return_value = 0
     mocked_geometry.width.return_value = 1920
     mocked_geometry.height.return_value = 1080
-    mocked_screen_list.return_value.__len__.return_value = 2
+    mocked_screen_list.return_value.physical_count = 2
     mocked_screen = mocked_screen_list.return_value.current
     mocked_screen.custom_geometry = None
     mocked_screen.display_geometry = mocked_geometry
@@ -1243,7 +1245,7 @@ def test_start_presentation_single_screen(mocked_registry, mocked_screen_list,
     mocked_main_window.activateWindow = MagicMock()
     mocked_settings.value.return_value = QtCore.Qt.CheckState.Unchecked
     mocked_geometry = MagicMock()
-    mocked_screen_list.return_value.__len__.return_value = 1
+    mocked_screen_list.return_value.physical_count = 1
     mocked_screen = mocked_screen_list.return_value.current
     mocked_screen.custom_geometry = None
     mocked_screen.display_geometry = mocked_geometry
@@ -1255,7 +1257,7 @@ def test_start_presentation_single_screen(mocked_registry, mocked_screen_list,
         doc.start_presentation()
 
     # THEN: activateWindow should not be called on single screen
-    mocked_screen_list.return_value.__len__.assert_called_once()
+    assert mocked_screen_list.return_value.physical_count == 1
     mocked_main_window.activateWindow.assert_not_called()
 
 
