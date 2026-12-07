@@ -206,3 +206,15 @@ def test_projector_toolbar_drives_displays(panel):
     manager.network_displays.blank_selected.assert_called_with(True)
     ProjectorManager.on_show_projector(manager)
     manager.network_displays.blank_selected.assert_called_with(False)
+
+
+def test_toolbar_labels_follow_the_selection():
+    """
+    Test that with only displays selected no button speaks of a projector, and that projectors keep their names
+    """
+    from openlp.core.projectors.manager import toolbar_labels
+    for text, tooltip in toolbar_labels('display').values():
+        assert 'projector' not in text.lower() and 'projector' not in tooltip.lower()
+    assert toolbar_labels('display')['poweroff_projector'][0] == 'Put the selected display in standby'
+    assert toolbar_labels('projector')['connect_projector'][0] == 'Connect the selected projector'
+    assert toolbar_labels('mixed')['blank_projector_multiple'][0] == 'Blank the selected projectors and displays'

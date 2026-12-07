@@ -49,6 +49,47 @@ log = logging.getLogger(__name__)
 log.debug('projectormanager loaded')
 
 
+def toolbar_labels(kind):
+    """
+    The toolbar's labels for what is selected, so a display is never called a projector.
+
+    :param str kind: 'projector' (projectors only, or nothing), 'display' (network displays only) or 'mixed'
+    :return: {action name: (text, tooltip)}
+    :rtype: dict
+    """
+    if kind == 'display':
+        one, many = translate('OpenLP.ProjectorManager', 'display'), translate('OpenLP.ProjectorManager', 'displays')
+    elif kind == 'mixed':
+        one = many = translate('OpenLP.ProjectorManager', 'projectors and displays')
+    else:
+        one = translate('OpenLP.ProjectorManager', 'projector')
+        many = translate('OpenLP.ProjectorManager', 'projectors')
+    labels = {
+        'connect_projector': translate('OpenLP.ProjectorManager', 'Connect the selected {what}'),
+        'connect_projector_multiple': translate('OpenLP.ProjectorManager', 'Connect the selected {whats}'),
+        'disconnect_projector': translate('OpenLP.ProjectorManager', 'Disconnect the selected {what}'),
+        'disconnect_projector_multiple': translate('OpenLP.ProjectorManager', 'Disconnect the selected {whats}'),
+        'poweron_projector': translate('OpenLP.ProjectorManager', 'Switch on the selected {what}'),
+        'poweron_projector_multiple': translate('OpenLP.ProjectorManager', 'Switch on the selected {whats}'),
+        'poweroff_projector': translate('OpenLP.ProjectorManager', 'Put the selected {what} in standby'),
+        'poweroff_projector_multiple': translate('OpenLP.ProjectorManager', 'Put the selected {whats} in standby'),
+        'blank_projector': translate('OpenLP.ProjectorManager', 'Blank the selected {what}'),
+        'blank_projector_multiple': translate('OpenLP.ProjectorManager', 'Blank the selected {whats}'),
+        'show_projector': translate('OpenLP.ProjectorManager', 'Show the selected {what} again'),
+        'show_projector_multiple': translate('OpenLP.ProjectorManager', 'Show the selected {whats} again'),
+    }
+    result = {name: (text.format(what=one, whats=many),) * 2 for name, text in labels.items()}
+    if kind == 'display':
+        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Forget the selected display'),) * 2
+        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'Show the name on the selected display'),) * 2
+    else:
+        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Delete Projector'),
+                                      translate('OpenLP.ProjectorManager', 'Delete selected projector.'))
+        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'View Projector'),
+                                    translate('OpenLP.ProjectorManager', 'View selected projector information.'))
+    return result
+
+
 def projector_row_text(name, address):
     """
     The two lines of a projector's row: its name, then its type and address (the list also has network displays)
@@ -952,6 +993,19 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         self.get_toolbar_item('blank_projector', enabled=True)
         self.get_toolbar_item('show_projector', enabled=True)
 
+    def relabel_toolbar(self):
+        """
+        Name the toolbar buttons after what is selected: projectors, displays, or both
+        """
+        has_displays = self._network_selected()
+        has_projectors = bool(self.selected_projector_items())
+        kind = 'mixed' if has_displays and has_projectors else 'display' if has_displays else 'projector'
+        for name, (text, tooltip) in toolbar_labels(kind).items():
+            action = self.one_toolbar.findChild(QtGui.QAction, name)
+            if action:
+                action.setText(text)
+                action.setToolTip(tooltip)
+
     def get_toolbar_item(self, name, enabled=False, hidden=False):
         item = self.one_toolbar.findChild(QtGui.QAction, name)
         if item == 0:
@@ -966,6 +1020,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         Update the icons when the selected projectors change
         """
         log.debug('update_icons(): Checking for selected projector items in list')
+        self.relabel_toolbar()
         if self._network_selected() and not self.selected_projector_items():
             self._update_icons_for_network_displays()
             return
