@@ -19,15 +19,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>. #
 ##########################################################################
 """
-Test the list of network displays in the Projector Controller panel
+Test the network displays in the Projector/Smart TV Controller list
 """
 from unittest.mock import MagicMock
 
 import pytest
-from PySide6 import QtCore
+from PySide6 import QtCore, QtWidgets
 
 from openlp.core.common.registry import Registry
-from openlp.core.display.network.displayswidget import NetworkDisplaysWidget, display_rows
+from openlp.core.display.network.displayswidget import ID_ROLE, NetworkDisplayList, device_type_name, \
+    display_rows, is_network_item, row_text, status_text
 from openlp.core.display.screens import Screen, ScreenList
 
 
@@ -43,120 +44,131 @@ def rooms(registry, settings):
     entrance.custom_geometry = QtCore.QRect(0, 0, 1280, 720)
     screen_list.set_network_screen_offline('tv-entrance')
     screen_list.set_display_screen(church.number)
-    manager = MagicMock()
+    manager = MagicMock(**{'is_blank.return_value': False})
     manager.server.client_status.return_value = [
         {'id': 'tv-church', 'address': '10.0.0.10', 'capabilities': {'device': 'androidtv'},
          'progress': {'items_ready': 3, 'items_total': 5}},
-        {'id': 'tv-mothers', 'address': '10.0.0.11', 'capabilities': {}, 'progress': {}}]
-    manager.urls.return_value = ['http://10.0.0.2:4318/']
+        {'id': 'tv-mothers', 'address': '10.0.0.11', 'capabilities': {'device': 'browser'}, 'progress': {}}]
     Registry().register('network_display_manager', manager)
     yield screen_list, manager
     screen_list.screens = []
 
 
+@pytest.fixture
+def panel(rooms):
+    """The Projector/Smart TV Controller list with one projector row, and the network displays added to it"""
+    list_widget = QtWidgets.QListWidget()
+    list_widget.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+    projector = QtWidgets.QListWidgetItem('Hall projector\nProjector (PJLink) - 10.0.0.50', list_widget)
+    projector.setData(ID_ROLE, MagicMock(name='ProjectorItem'))
+    network_list = NetworkDisplayList(list_widget)
+    network_list.stop_refreshing()
+    yield list_widget, network_list
+    list_widget.deleteLater()
+
+
+def select(list_widget, *receiver_ids):
+    for row in range(list_widget.count()):
+        item = list_widget.item(row)
+        item.setSelected(is_network_item(item) and item.data(ID_ROLE).receiver_id in receiver_ids)
+
+
+def test_device_type_name():
+    """
+    Test the type shown for each kind of receiver
+    """
+    assert device_type_name('androidtv') == 'Smart TV'
+    assert device_type_name('browser') == 'Web browser'
+    assert device_type_name('projector') == 'Network projector'
+    assert device_type_name('') == 'Network display'
+
+
 def test_display_rows(rooms):
     """
-    Test that every room is listed with its state
+    Test that every room is listed with its type and state
     """
     rows = {row['id']: row for row in display_rows()}
     assert set(rows) == {'tv-church', 'tv-mothers', 'tv-entrance'}
     assert rows['tv-church']['is_display'] and rows['tv-church']['connected']
-    assert rows['tv-church']['cache'] == '3/5' and rows['tv-church']['device'] == 'androidtv'
-    assert rows['tv-mothers']['connected'] and not rows['tv-mothers']['is_display']
-    assert not rows['tv-entrance']['online'] and not rows['tv-entrance']['connected']
+    assert rows['tv-church']['cache'] == '3/5' and rows['tv-church']['type'] == 'Smart TV'
+    assert rows['tv-mothers']['type'] == 'Web browser'
+    assert not rows['tv-entrance']['online'] and rows['tv-entrance']['type'] == 'Network display'
     assert rows['tv-entrance']['size'] == '1280 x 720'
+    assert row_text(rows['tv-church']) == \
+        'Church (network)\nSmart TV - Display, connected, service 3/5 - 10.0.0.10 - 1920 x 1080'
 
 
 def test_status_text():
     """
-    Test the status column
+    Test the status part of a row
     """
     row = {'is_display': True, 'connected': True, 'online': True, 'cache': '3/5'}
-    assert NetworkDisplaysWidget.status_text(row) == 'Display, connected, service 3/5'
-    row = {'is_display': False, 'connected': False, 'online': False, 'cache': ''}
-    assert NetworkDisplaysWidget.status_text(row) == 'Offline'
-    row = {'is_display': False, 'connected': False, 'online': True, 'cache': ''}
-    assert NetworkDisplaysWidget.status_text(row) == 'Found'
+    assert status_text(row) == 'Display, connected, service 3/5'
+    assert status_text({'is_display': False, 'connected': False, 'online': False, 'cache': ''}) == 'Offline'
+    assert status_text({'is_display': False, 'connected': False, 'online': True, 'cache': ''}) == 'Found'
+    assert status_text({'is_display': False, 'connected': True, 'online': True, 'cache': '', 'blank': True}) == \
+        'Connected, blanked'
 
 
-def test_widget_lists_rooms_and_keeps_selection(rooms):
+def test_rooms_join_the_projector_list(panel):
     """
-    Test that the widget shows every room and keeps the selected one when it refreshes
+    Test that the rooms are added to the list next to the projector, and removed again when they go away
     """
-    widget = NetworkDisplaysWidget()
-    widget.stop_refreshing()
-    assert widget.tree.topLevelItemCount() == 3
-    assert widget.empty_label.isHidden()
-    widget.tree.topLevelItem(1).setSelected(True)
-    selected = widget.selected_id()
-    widget.refresh()
-    assert widget.selected_id() == selected
-    assert widget.identify_button.isEnabled()
+    list_widget, network_list = panel
+    assert list_widget.count() == 4
+    assert not is_network_item(list_widget.item(0))
+    assert len(network_list.network_items()) == 3
+    church = [item for item in network_list.network_items() if item.data(ID_ROLE).receiver_id == 'tv-church'][0]
+    assert church.font().bold()
+    ScreenList().set_network_screen_offline('tv-mothers')
+    network_list.refresh()
+    assert list_widget.count() == 3
+    assert list_widget.item(0).text().startswith('Hall projector')
 
 
-def test_identify_and_use_as_display(rooms):
+def test_selection_is_kept(panel):
     """
-    Test that Identify reaches the manager and "Use as display" makes the room the saved display
+    Test that refreshing keeps the selected rooms selected
     """
+    list_widget, network_list = panel
+    select(list_widget, 'tv-mothers', 'tv-entrance')
+    network_list.refresh()
+    assert sorted(screen.receiver_id for screen in network_list.selected_screens()) == ['tv-entrance', 'tv-mothers']
+
+
+def test_blank_identify_and_forget(panel, rooms):
+    """
+    Test that the selected rooms are blanked and identified, and that a saved room that is switched off can be
+    forgotten while the display is kept
+    """
+    list_widget, network_list = panel
     screen_list, manager = rooms
+    select(list_widget, 'tv-entrance', 'tv-church')
+    network_list.blank_selected(True)
+    assert sorted(call.args[0].receiver_id for call in manager.set_blank.call_args_list) == ['tv-church',
+                                                                                             'tv-entrance']
+    network_list.identify()
+    assert manager.identify.call_count == 2
+    network_list.forget_selected()
+    assert screen_list.get_network_screen('tv-entrance') is None
+    assert screen_list.get_network_screen('tv-church') is not None
+
+
+def test_use_as_display(panel, rooms):
+    """
+    Test that "Use as display" makes the room the saved display without the "screen setup changed" message
+    """
+    list_widget, network_list = panel
+    screen_list, _ = rooms
     main_window = MagicMock(should_show_screen_change_message=True)
     Registry().register('main_window', main_window)
     changed = MagicMock()
     Registry().register_function('config_screen_changed', changed)
-    widget = NetworkDisplaysWidget()
-    widget.stop_refreshing()
-    item = [widget.tree.topLevelItem(index) for index in range(3)
-            if widget.tree.topLevelItem(index).data(0, QtCore.Qt.ItemDataRole.UserRole) == 'tv-mothers'][0]
-    item.setSelected(True)
-    widget.on_identify()
-    manager.identify.assert_called_once_with(screen_list.get_network_screen('tv-mothers'))
-    widget.on_use_as_display()
+    select(list_widget, 'tv-mothers')
+    network_list.use_as_display()
     assert screen_list.current.receiver_id == 'tv-mothers'
     assert main_window.should_show_screen_change_message is False
     changed.assert_called_once()
     saved = Registry().get('settings').value('core/screens')
     assert any((value.get('network') or {}).get('id') == 'tv-mothers' and value['is_display']
                for value in saved.values())
-
-
-def test_widget_without_displays(registry, settings):
-    """
-    Test the hint shown when no display was found yet
-    """
-    manager = MagicMock(**{'is_running.return_value': True, 'urls.return_value': ['http://10.0.0.2:4318/']})
-    Registry().register('network_display_manager', manager)
-    ScreenList().screens = []
-    widget = NetworkDisplaysWidget()
-    widget.stop_refreshing()
-    assert widget.tree.topLevelItemCount() == 0
-    assert 'http://10.0.0.2:4318/' in widget.empty_label.text()
-    assert not widget.use_button.isEnabled()
-
-
-def test_blank_and_forget_selected(rooms):
-    """
-    Test that the selected rooms can be blanked and that a saved room that is switched off can be forgotten
-    """
-    screen_list, manager = rooms
-    manager.is_blank.return_value = False
-    widget = NetworkDisplaysWidget()
-    widget.stop_refreshing()
-    for index in range(widget.tree.topLevelItemCount()):
-        item = widget.tree.topLevelItem(index)
-        item.setSelected(item.data(0, QtCore.Qt.ItemDataRole.UserRole) in ('tv-entrance', 'tv-church'))
-    widget.blank_selected(True)
-    blanked = sorted(call.args[0].receiver_id for call in manager.set_blank.call_args_list)
-    assert blanked == ['tv-church', 'tv-entrance']
-    assert all(call.args[1] is True for call in manager.set_blank.call_args_list)
-    # The church is the display and is kept; the entrance is offline and forgotten
-    widget.forget_selected()
-    assert screen_list.get_network_screen('tv-entrance') is None
-    assert screen_list.get_network_screen('tv-church') is not None
-
-
-def test_status_blanked():
-    """
-    Test that a blanked room says so
-    """
-    row = {'is_display': False, 'connected': True, 'online': True, 'cache': '', 'blank': True}
-    assert NetworkDisplaysWidget.status_text(row) == 'Connected, blanked'

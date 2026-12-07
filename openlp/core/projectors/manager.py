@@ -42,11 +42,19 @@ from openlp.core.projectors.editform import ProjectorEditForm
 from openlp.core.projectors.pjlink import PJLink, PJLinkUDP
 from openlp.core.projectors.sourceselectform import SourceSelectSingle, SourceSelectTabs
 from openlp.core.ui.icons import UiIcons
-from openlp.core.display.network.displayswidget import NetworkDisplaysWidget
+from openlp.core.display.network.displayswidget import NetworkDisplayList, is_network_item
 from openlp.core.widgets.toolbar import OpenLPToolbar
 
 log = logging.getLogger(__name__)
 log.debug('projectormanager loaded')
+
+
+def projector_row_text(name, address):
+    """
+    The two lines of a projector's row: its name, then its type and address (the list also has network displays)
+    """
+    kind = translate('OpenLP.ProjectorManager', 'Projector (PJLink)')
+    return '{name}\n{kind} - {address}'.format(name=name, kind=kind, address=address)
 
 
 class UiProjectorManager(object):
@@ -192,12 +200,8 @@ class UiProjectorManager(object):
         self.projector_list_widget.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
         self.projector_list_widget.setObjectName('projector_list_widget')
         self.layout.addWidget(self.projector_list_widget, 1)
-        # TVs, receiver apps and projectors on the network that show the live output
-        self.network_displays_widget = NetworkDisplaysWidget(widget)
-        self.layout.addWidget(self.network_displays_widget, 1)
-        # The toolbar works on the selected projectors or on the selected network displays, never on both
-        self.network_displays_widget.tree.itemSelectionChanged.connect(self._on_network_selection_changed)
-        self.projector_list_widget.itemSelectionChanged.connect(self._on_projector_selection_changed)
+        # TVs, receiver apps and projectors on the network that show the live output are rows of the same list
+        self.network_displays = NetworkDisplayList(self.projector_list_widget, widget)
         self.projector_list_widget.customContextMenuRequested.connect(self.context_menu)
         self.projector_list_widget.itemDoubleClicked.connect(self.on_doubleclick_item)
         # Build the context menu
@@ -401,6 +405,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         item = self.projector_list_widget.itemAt(point)
         if item is None:
             return
+        if is_network_item(item):
+            return self.network_displays.context_menu(point, item)
         real_projector = item.data(QtCore.Qt.ItemDataRole.UserRole)
         projector_name = str(item.text())
         visible = real_projector.link.status_connect >= S_CONNECTED
@@ -433,7 +439,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         :param opt: Needed by PySide6
         """
         self.get_settings()  # In case the dialog interface setting was changed
-        list_item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+        list_item = self.current_projector_item()
+        if list_item is None:
+            return
         projector = list_item.data(QtCore.Qt.ItemDataRole.UserRole)
         # QTabwidget for source select
         source = 100
@@ -460,17 +468,21 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         """
         self.projector_form.exec()
 
-    def _on_network_selection_changed(self):
-        if self.network_displays_widget.tree.selectedItems():
-            self.projector_list_widget.clearSelection()
-        self.update_icons()
+    def selected_projector_items(self):
+        """
+        The selected rows that are projectors (the list also has rows for network displays)
+        """
+        return [item for item in self.projector_list_widget.selectedItems() if not is_network_item(item)]
 
-    def _on_projector_selection_changed(self):
-        if self.projector_list_widget.selectedItems():
-            self.network_displays_widget.tree.clearSelection()
+    def current_projector_item(self):
+        """
+        The current row if it is a projector, else None
+        """
+        item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+        return None if item is None or is_network_item(item) else item
 
     def _network_selected(self):
-        return bool(self.network_displays_widget.selected_screens())
+        return bool(self.network_displays.selected_screens())
 
     def on_blank_projector(self, item=None, opt=None):
         """
@@ -481,9 +493,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         """
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_shutter_closed()
-        if self._network_selected():
-            return self.network_displays_widget.blank_selected(True)
-        for list_item in self.projector_list_widget.selectedItems():
+        self.network_displays.blank_selected(True)
+        for list_item in self.selected_projector_items():
             list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_shutter_closed()
 
     def on_doubleclick_item(self, item):
@@ -492,6 +503,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
         :param item: List widget item for connection.
         """
+        if is_network_item(item):
+            # A network display: show its name on it
+            return self.network_displays.identify([item.data(QtCore.Qt.ItemDataRole.UserRole).screen])
         projector = item.data(QtCore.Qt.ItemDataRole.UserRole)
         if QSOCKET_STATE[projector.link.state()] == S_CONNECTED:
             log.debug(f'ProjectorManager: "{projector.pjlink.name}" already connected - skipping')
@@ -510,7 +524,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.connect_to_host()
         else:
-            for list_item in self.projector_list_widget.selectedItems():
+            for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.connect_to_host()
 
     def on_delete_projector(self, opt=None):
@@ -520,8 +534,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         :param opt: Needed by PySide6
         """
         if self._network_selected():
-            return self.network_displays_widget.forget_selected()
-        list_item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+            return self.network_displays.forget_selected()
+        list_item = self.current_projector_item()
         if list_item is None:
             return
         projector = list_item.data(QtCore.Qt.ItemDataRole.UserRole)
@@ -589,7 +603,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.disconnect_from_host()
         else:
-            for list_item in self.projector_list_widget.selectedItems():
+            for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.disconnect_from_host()
 
     def on_edit_projector(self, opt=None):
@@ -598,7 +612,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
         :param opt: Needed by PySide6
         """
-        list_item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+        list_item = self.current_projector_item()
+        if list_item is None:
+            return
         projector = list_item.data(QtCore.Qt.ItemDataRole.UserRole)
         if projector is None:
             return
@@ -617,7 +633,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_power_off()
         else:
-            for list_item in self.projector_list_widget.selectedItems():
+            for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_power_off()
 
     def on_poweron_projector(self, item=None, opt=None):
@@ -630,7 +646,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_power_on()
         else:
-            for list_item in self.projector_list_widget.selectedItems():
+            for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_power_on()
 
     def on_show_projector(self, item=None, opt=None):
@@ -642,10 +658,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         """
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_shutter_open()
-        elif self._network_selected():
-            return self.network_displays_widget.blank_selected(False)
         else:
-            for list_item in self.projector_list_widget.selectedItems():
+            self.network_displays.blank_selected(False)
+            for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_shutter_open()
 
     def on_status_projector(self, opt=None):
@@ -655,8 +670,10 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         :param opt: Needed by PySide6
         """
         if self._network_selected():
-            return self.network_displays_widget.on_identify()
-        lwi = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+            return self.network_displays.identify()
+        lwi = self.current_projector_item()
+        if lwi is None:
+            return
         projector = lwi.data(QtCore.Qt.ItemDataRole.UserRole)
         message = '<b>{title}</b>: {data}<BR />'.format(title=translate('OpenLP.ProjectorManager', 'Name'),
                                                         data=projector.link.name)
@@ -736,7 +753,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
         :param opt: Needed by PySide6
         """
-        list_item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
+        list_item = self.current_projector_item()
+        if list_item is None:
+            return
         projector = list_item.data(QtCore.Qt.ItemDataRole.UserRole)
         if projector is None:
             return
@@ -767,7 +786,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         item.db_item = projector
         item.icon = QtGui.QIcon(self.status_icons[S_NOT_CONNECTED])
         widget = QtWidgets.QListWidgetItem(item.icon,
-                                           item.pjlink.name,
+                                           projector_row_text(item.pjlink.name, item.pjlink.ip),
                                            self.projector_list_widget
                                            )
         widget.setData(QtCore.Qt.ItemDataRole.UserRole, item)
@@ -812,7 +831,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         self.old_projector.link.pin = None if projector.pin == '' else projector.pin
         self.old_projector.link.location = projector.location
         self.old_projector.link.notes = projector.notes
-        self.old_projector.widget.setText(projector.name)
+        self.old_projector.widget.setText(projector_row_text(projector.name, projector.ip))
         self.old_projector.link.port = int(projector.port)
         # Update projector list items
         for item in self.projector_list:
@@ -833,6 +852,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         self.projector_list_widget.clear()
         for item in self.projectordb.get_projector_all():
             self.add_projector(projector=item, start=self.autostart)
+        self.network_displays.refresh()
 
     def get_projector_list(self):
         """
@@ -904,7 +924,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         Network displays are selected: Blank, Show, information (identify) and Delete (forget) work on them; they can
         not be connected or switched on and off from here
         """
-        screens = self.network_displays_widget.selected_screens()
+        screens = self.network_displays.selected_screens()
         for name in ('connect_projector_multiple', 'disconnect_projector_multiple', 'poweron_projector_multiple',
                      'poweroff_projector_multiple', 'blank_projector_multiple', 'show_projector_multiple',
                      'source_view_projector', 'edit_projector'):
@@ -930,10 +950,10 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         Update the icons when the selected projectors change
         """
         log.debug('update_icons(): Checking for selected projector items in list')
-        if self._network_selected():
+        if self._network_selected() and not self.selected_projector_items():
             self._update_icons_for_network_displays()
             return
-        count = len(self.projector_list_widget.selectedItems())
+        count = len(self.selected_projector_items())
         projector = None
         if count == 0:
             self.get_toolbar_item('edit_projector')
@@ -954,7 +974,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
             self.get_toolbar_item('show_projector_multiple', hidden=True)
         elif count == 1:
             log.debug('update_icons(): Found one item selected')
-            projector = self.projector_list_widget.selectedItems()[0].data(QtCore.Qt.ItemDataRole.UserRole)
+            projector = self.selected_projector_items()[0].data(QtCore.Qt.ItemDataRole.UserRole)
             connected = QSOCKET_STATE[projector.link.state()] == S_CONNECTED
             power = projector.link.power == S_ON
             self.get_toolbar_item('connect_projector_multiple', hidden=True)
