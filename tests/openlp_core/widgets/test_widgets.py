@@ -610,3 +610,32 @@ def test_screen_selection_save(mock_settings):
     mocked_save_screen.assert_called_once_with(mocked_screen)
     mocked_screen.to_dict.assert_called_once()
     mock_settings.setValue.assert_called_once_with('core/screens', {0: {'number': 0}})
+
+
+def test_screens_tab_lists_network_displays(registry, settings):
+    """
+    Test that Settings -> Screens lists the network displays like the Projector/Smart TV Controller, and that a row
+    selects that display's button
+    """
+    from openlp.core.display.screens import ScreenList
+    # GIVEN: A laptop screen and a TV that is connected
+    screen_list = ScreenList()
+    screen_list.screens = [Screen(0, QtCore.QRect(0, 0, 1366, 768), is_primary=True)]
+    tv, _ = screen_list.add_network_screen('tv-1', 'Hall', 1920, 1080, '10.0.0.10')
+    manager = MagicMock(**{'is_blank.return_value': False, 'power.return_value': 'on', 'is_running.return_value': True,
+                           'urls.return_value': ['http://10.0.0.2:4318/']})
+    manager.server.client_status.return_value = [{'id': 'tv-1', 'capabilities': {'device': 'androidtv'}}]
+    registry.register('network_display_manager', manager)
+    try:
+        # WHEN: The screen selection is loaded
+        widget = ScreenSelectionWidget(None, screen_list)
+        widget.load()
+
+        # THEN: The TV is listed with its type and status, and clicking it selects its button
+        assert widget.network_list.topLevelItemCount() == 1
+        row = widget.network_list.topLevelItem(0)
+        assert [row.text(column) for column in range(3)] == ['Hall (network)', 'Smart TV', 'Connected']
+        widget.on_network_row_clicked(row)
+        assert widget.current_screen is tv
+    finally:
+        screen_list.screens = []

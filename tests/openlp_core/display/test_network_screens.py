@@ -233,3 +233,33 @@ def test_saved_network_display_restored(mocked_screens, settings):
     assert current.is_online is False
     assert current.display_geometry == QtCore.QRect(0, 0, 1280, 720)
     screen_list.screens = []
+
+
+def test_display_that_lost_its_id_is_recognised(screen_list):
+    """
+    Test that a saved display that comes back with a new id (its browser forgot it) is recognised by name and address
+    """
+    # GIVEN: A saved display that is switched off
+    old, _ = screen_list.add_network_screen('web-old', 'Hall TV', 1920, 1080, '10.0.0.20')
+    screen_list.set_display_screen(old.number)
+    screen_list.set_network_screen_offline('web-old')
+
+    # WHEN: The same TV comes back with a new id
+    screen, changed = screen_list.add_network_screen('web-new', 'Hall TV', 1920, 1080, '10.0.0.20')
+
+    # THEN: It is the same display, not a second one
+    assert screen is old and changed
+    assert screen.receiver_id == 'web-new' and screen.is_display and screen.is_online
+    assert len(screen_list.network_screens) == 1
+
+
+def test_other_display_with_same_name_is_not_merged(screen_list):
+    """
+    Test that a display on another address is a different display, even with the same name
+    """
+    screen_list.add_network_screen('tv-1', 'TV', 1920, 1080, '10.0.0.20')
+    first = screen_list.get_network_screen('tv-1')
+    first.is_display = True
+    screen_list.set_network_screen_offline('tv-1')
+    screen_list.add_network_screen('tv-2', 'TV', 1920, 1080, '10.0.0.21')
+    assert len(screen_list.network_screens) == 2

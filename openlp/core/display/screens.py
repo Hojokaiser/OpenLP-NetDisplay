@@ -563,6 +563,16 @@ class ScreenList(metaclass=Singleton):
         :rtype: tuple[NetworkScreen, bool]
         """
         screen = self.get_network_screen(receiver_id)
+        if screen is None and name:
+            # A display that lost its id (a browser that cleared its storage, a reinstalled app) comes back with a new
+            # one: when a saved display that is switched off has the same name and address, it is that display.
+            for known in self.network_screens:
+                if not known.is_online and known.name == name and (not known.address or known.address == address):
+                    known.receiver_id = receiver_id
+                    screen = known
+                    if getattr(self, 'settings', None) is not None:
+                        self.save_screen_settings()
+                    break
         if screen is None:
             screen = self._append_network_screen(NetworkScreen(receiver_id=receiver_id, name=name, width=width,
                                                                height=height, address=address, is_online=True))

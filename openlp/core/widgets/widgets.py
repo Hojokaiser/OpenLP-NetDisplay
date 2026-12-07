@@ -302,6 +302,15 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         self.screen_button_group.setExclusive(True)
         self.screen_button_group.setObjectName('screen_button_group')
         self.layout.addLayout(self.identify_layout)
+        # The displays on the network, like in the Projector/Smart TV Controller panel
+        self.network_list = QtWidgets.QTreeWidget(self)
+        self.network_list.setObjectName('network_list')
+        self.network_list.setRootIsDecorated(False)
+        self.network_list.setAlternatingRowColors(True)
+        self.network_list.setColumnCount(5)
+        self.network_list.setMaximumHeight(160)
+        self.network_list.itemClicked.connect(self.on_network_row_clicked)
+        self.layout.addWidget(self.network_list)
         self.network_label = QtWidgets.QLabel(self)
         self.network_label.setObjectName('network_label')
         self.network_label.setWordWrap(True)
@@ -417,6 +426,7 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             [button for button in buttons if button.screen.number == 0]
         if selected:
             selected[0].click()
+        self._update_network_list()
         self._update_network_label()
 
     def _prefer_network_display(self):
@@ -431,6 +441,39 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             for screen in self.screens:
                 screen.is_display = False
             network_screens[0].is_display = True
+
+    def _update_network_list(self):
+        """
+        One row per display on the network: name, type, status, address and size
+        """
+        from openlp.core.display.network.displayswidget import display_rows, status_text
+        self.network_list.setHeaderLabels([translate('OpenLP.ScreensTab', 'Network display'),
+                                           translate('OpenLP.ScreensTab', 'Type'),
+                                           translate('OpenLP.ScreensTab', 'Status'),
+                                           translate('OpenLP.ScreensTab', 'Address'),
+                                           translate('OpenLP.ScreensTab', 'Size')])
+        self.network_list.clear()
+        rows = display_rows() if hasattr(self.screens, 'network_screens') else []
+        for row in rows:
+            item = QtWidgets.QTreeWidgetItem([row['name'], row['type'], status_text(row), row['address'] or '',
+                                              row['size']])
+            item.setData(0, QtCore.Qt.ItemDataRole.UserRole, row['number'])
+            self.network_list.addTopLevelItem(item)
+            if self.current_screen is not None and self.current_screen.number == row['number']:
+                item.setSelected(True)
+        for column in range(5):
+            self.network_list.resizeColumnToContents(column)
+        self.network_list.setVisible(bool(rows))
+
+    def on_network_row_clicked(self, item, column=0):
+        """
+        Select the screen button of the network display that was clicked in the list
+        """
+        number = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
+        for button in self.screen_button_group.buttons():
+            if button.screen.number == number:
+                button.click()
+                break
 
     def _update_network_label(self):
         """
@@ -531,3 +574,6 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         self.left_label.setVisible(not screen.is_network)
         self.top_label.setVisible(not screen.is_network)
         self.current_screen = screen
+        for index in range(self.network_list.topLevelItemCount()):
+            item = self.network_list.topLevelItem(index)
+            item.setSelected(item.data(0, QtCore.Qt.ItemDataRole.UserRole) == screen.number)
