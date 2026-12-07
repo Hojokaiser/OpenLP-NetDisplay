@@ -600,7 +600,36 @@
     return path ? 'http://' + HOST + path : '';
   }
 
+  // Protocol 2: OpenLP can pause this display ("Disconnect") or put it in standby. Both come with mode 'black'.
+  var power = 'on';
+  function applyPower(newPower) {
+    newPower = newPower || 'on';
+    if (newPower === power) { return; }
+    power = newPower;
+    var box = document.getElementById('power');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'power';
+      el.stage.appendChild(box);
+    }
+    if (power === 'paused') {
+      box.textContent = 'Paused by OpenLP';
+      box.className = 'shown';
+    } else {
+      box.className = '';
+    }
+    if (power === 'standby') {
+      // Let the device sleep: stop keeping the screen on (an app may switch the screen off here)
+      if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+      document.documentElement.classList.add('standby');
+    } else {
+      document.documentElement.classList.remove('standby');
+      requestWakeLock();
+    }
+  }
+
   function applyState(msg) {
+    applyPower(msg.power);
     state = {mode: msg.mode, video: msg.video || null, background: msg.background || null,
              cached: msg.cached || null};
     if (msg.video) {
@@ -849,6 +878,7 @@
   // ------------------------------------------------------------------ wake lock
   var wakeLock = null;
   function requestWakeLock() {
+    if (power === 'standby') { return; }
     if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') { return; }
     navigator.wakeLock.request('screen').then(function (lock) {
       wakeLock = lock;

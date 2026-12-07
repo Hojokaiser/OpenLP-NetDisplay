@@ -212,3 +212,31 @@ def test_update_streaming(manager, laptop, settings):
         mocked_sync.return_value.stop.assert_called_once()
         manager.server.set_state.assert_called_with('black')
     manager.server = None
+
+
+def test_send_wake_on_lan():
+    """
+    Test the Wake-on-LAN magic packet
+    """
+    from openlp.core.display.network.manager import send_wake_on_lan
+    with patch('openlp.core.display.network.manager.socket.socket') as mocked_socket:
+        assert send_wake_on_lan('A4:5E:60:12:34:56') is True
+    packet, address = mocked_socket.return_value.sendto.call_args[0]
+    assert packet[:6] == b'\xff' * 6 and packet[6:12] == bytes.fromhex('a45e60123456') and len(packet) == 102
+    assert address == ('255.255.255.255', 9)
+    assert send_wake_on_lan('not a mac') is False
+
+
+def test_set_power_wakes_known_devices(manager):
+    """
+    Test that switching a display on also sends Wake-on-LAN when its receiver told us its MAC address
+    """
+    manager.server = MagicMock(**{'client_status.return_value': [{'id': 'tv-1', 'mac': 'a4:5e:60:12:34:56'}]})
+    screen = MagicMock(receiver_id='tv-1')
+    with patch('openlp.core.display.network.manager.send_wake_on_lan') as mocked_wol:
+        manager.set_power(screen, 'standby')
+        mocked_wol.assert_not_called()
+        manager.set_power(screen, 'on')
+        mocked_wol.assert_called_once_with('a4:5e:60:12:34:56')
+    manager.server.set_receiver_power.assert_called_with('tv-1', 'on')
+    manager.server = None

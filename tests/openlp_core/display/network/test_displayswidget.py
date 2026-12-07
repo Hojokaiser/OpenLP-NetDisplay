@@ -172,3 +172,37 @@ def test_use_as_display(panel, rooms):
     saved = Registry().get('settings').value('core/screens')
     assert any((value.get('network') or {}).get('id') == 'tv-mothers' and value['is_display']
                for value in saved.values())
+
+
+def test_power_selected(panel, rooms):
+    """
+    Test that the selected rooms are paused, put in standby or switched on, and that the status says so
+    """
+    list_widget, network_list = panel
+    _, manager = rooms
+    select(list_widget, 'tv-mothers')
+    network_list.set_power_selected('standby')
+    assert manager.set_power.call_args.args[0].receiver_id == 'tv-mothers'
+    assert manager.set_power.call_args.args[1] == 'standby'
+    row = {'is_display': False, 'connected': True, 'online': True, 'cache': '', 'power': 'paused'}
+    assert status_text(row) == 'Connected, paused'
+
+
+def test_projector_toolbar_drives_displays(panel):
+    """
+    Test that the Projector/Smart TV Controller's buttons act on the selected displays
+    """
+    from openlp.core.projectors.manager import ProjectorManager
+    list_widget, network_list = panel
+    manager = MagicMock(projector_list_widget=list_widget, network_displays=MagicMock())
+    manager.selected_projector_items.return_value = []
+    for handler, power in ((ProjectorManager.on_connect_projector, 'on'),
+                           (ProjectorManager.on_disconnect_projector, 'paused'),
+                           (ProjectorManager.on_poweron_projector, 'on'),
+                           (ProjectorManager.on_poweroff_projector, 'standby')):
+        handler(manager)
+        manager.network_displays.set_power_selected.assert_called_with(power)
+    ProjectorManager.on_blank_projector(manager)
+    manager.network_displays.blank_selected.assert_called_with(True)
+    ProjectorManager.on_show_projector(manager)
+    manager.network_displays.blank_selected.assert_called_with(False)

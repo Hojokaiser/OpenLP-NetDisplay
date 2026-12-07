@@ -47,6 +47,29 @@ ANNOUNCEMENT_TIMEOUT = 10.0
 EXPIRY_INTERVAL_MS = 2000
 
 
+def send_wake_on_lan(mac):
+    """
+    Send a Wake-on-LAN "magic packet" to switch on a device that supports it
+
+    :param str mac: The device's network (MAC) address, e.g. 'a4:5e:60:12:34:56'
+    :return: True if the packet was sent
+    """
+    digits = ''.join(character for character in str(mac) if character in '0123456789abcdefABCDEF')
+    if len(digits) != 12:
+        return False
+    packet = bytes.fromhex('ff' * 6 + digits * 16)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.sendto(packet, ('255.255.255.255', 9))
+        return True
+    except OSError:
+        log.exception('Could not send Wake-on-LAN to %s', mac)
+        return False
+    finally:
+        sock.close()
+
+
 def receiver_key(receiver_id, address):
     """
     The id of a receiver. Receivers without an id of their own (old versions of the receiver page) get one from their
@@ -271,6 +294,26 @@ class NetworkDisplayManager(QtCore.QObject):
 
     def is_blank(self, screen):
         return self.server is not None and self.server.is_receiver_blank(screen.receiver_id)
+
+    def set_power(self, screen, power):
+        """
+        Pause ('paused'), put in standby ('standby') or bring back ('on') one network display. Bringing one back also
+        sends a Wake-on-LAN packet when its receiver told us its network (MAC) address.
+
+        :param openlp.core.display.screens.NetworkScreen screen: The screen
+        :param str power: 'on', 'paused' or 'standby'
+        """
+        if self.server is None:
+            return
+        self.server.set_receiver_power(screen.receiver_id, power)
+        if power == 'on':
+            for status in self.server.client_status():
+                if (status.get('id') or 'ip-' + status.get('address', '')) == screen.receiver_id and status.get('mac'):
+                    send_wake_on_lan(status['mac'])
+        self.receivers_changed.emit()
+
+    def power(self, screen):
+        return self.server.receiver_power(screen.receiver_id) if self.server is not None else 'on'
 
     # ------------------------------------------------------------------ streaming
     def is_streaming_wanted(self):

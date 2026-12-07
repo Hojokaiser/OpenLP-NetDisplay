@@ -296,3 +296,39 @@ def test_blank_one_receiver(server):
     assert state['mode'] == 'frame'
     church.close()
     entrance.close()
+
+
+def test_pause_and_standby_one_receiver(server):
+    """
+    Test that a receiver can be paused or put in standby (mode black plus a power field) and brought back
+    """
+    # GIVEN: A receiver and live pictures
+    connection, receive = connect(server)
+    receive('hello')
+    connection.send(json.dumps({'type': 'hello', 'protocol': 2, 'id': 'entrance'}))
+    assert wait_for(lambda: server.client_status() and server.client_status()[0]['id'] == 'entrance')
+    server.set_state('frame')
+
+    for power in ('paused', 'standby'):
+        # WHEN: It is paused or put in standby
+        server.set_receiver_power('entrance', power)
+        # THEN: It gets black with the power field, and no pictures
+        while True:
+            state = receive('state')
+            if state.get('power') == power:
+                break
+        assert state['mode'] == 'black'
+        assert server.receiver_power('entrance') == power
+        assert server.client_status()[0]['power'] == power
+
+    # WHEN: It is switched on again
+    server.set_receiver_power('entrance', 'on')
+
+    # THEN: It gets the live output again, without the power field
+    while True:
+        state = receive('state')
+        if 'power' not in state:
+            break
+    assert state['mode'] == 'frame'
+    assert server.receiver_power('entrance') == 'on'
+    connection.close()

@@ -129,14 +129,17 @@ The receiver connects to `ws://<server>:<port>/ws`. Plain HTTP on the same port 
 | `manifest` | server → receiver | 1 | the service for caching: `size`, `version`, `items` (`id`, `kind`: `text`/`images`/`media`/`live`, `slides`, `background`, `images`, `url`, `pending`) |
 | `cache` | receiver → server | 1 | `ready` (item ids fully cached), `progress` |
 | `identify` | server → receiver | 2 | `text`: show it large for a few seconds |
+| `state.power` | server → receiver | 2 | optional, with mode `black`: `paused` (show "Paused by OpenLP", OpenLP sends nothing until resumed) or `standby` (black, let the device sleep; an app may switch the screen off). Absent = on |
 
 Capabilities (version 2, all optional):
 
 ```json
-{"device": "browser|androidtv|windows|kiosk|projector", "width": 3840, "height": 2160,
+{"device": "browser|androidtv|windows|kiosk|projector", "mac": "a4:5e:60:12:34:56", "width": 3840, "height": 2160,
  "codecs": ["h264", "hevc", "vp9", "av1"], "audio": true, "cache": true,
  "modes": ["black", "frame", "video", "cached"]}
 ```
+
+`mac` lets OpenLP send a Wake-on-LAN packet when the display is switched on from the Projector/Smart TV Controller.
 
 OpenLP chooses the delivery per receiver (`server.delivery_mode`): `cached` if the receiver has the live item and
 can cache, live pictures (`frame`) otherwise, file playback (`video`) when it can play files. A receiver without

@@ -394,6 +394,8 @@ class NetworkDisplayServer(object):
         # Media clock: position (s) at monotonic time ``at`` (s), playing, rate
         self._clock = None
         self._blanked = set()         # receiver ids that show black whatever is live (blanked one by one)
+        self._paused = set()          # receiver ids that were "disconnected" in the Projector/Smart TV Controller
+        self._standby = set()         # receiver ids that were put in standby
         self.on_client_change = None  # optional callback(count)
         self.on_announcement = None   # optional callback(address, dict) for UDP announcements from receivers
         self.server_id = ''           # this OpenLP's id in beacons, so receivers can tell two OpenLPs apart
@@ -518,7 +520,8 @@ class NetworkDisplayServer(object):
                            'capabilities': dict(client.capabilities), 'width': client.width,
                            'height': client.height, 'ready_items': len(client.ready), 'progress': progress,
                            'cached_mode': client.cached_mode,
-                           'blank': self.is_receiver_blank(client.key)})
+                           'blank': self.is_receiver_blank(client.key), 'power': self.receiver_power(client.key),
+                           'mac': client.capabilities.get('mac', '')})
         return status
 
     def set_state(self, mode, video=None, background=None, cached=None):
@@ -611,6 +614,39 @@ class NetworkDisplayServer(object):
         with self._lock:
             return receiver_id in self._blanked
 
+    def set_receiver_power(self, receiver_id, power):
+        """
+        Pause a receiver, put it in standby, or bring it back.
+
+        A paused receiver shows "Paused by OpenLP" and gets nothing until it is resumed. A receiver in standby shows
+        black and lets its device sleep (it stops keeping the screen on; an app may also switch the screen off). Both
+        are sent as mode "black" with an extra ``power`` field, so receivers of protocol 1 just show black.
+
+        :param str receiver_id: The receiver's id
+        :param str power: 'on', 'paused' or 'standby'
+        """
+        with self._lock:
+            self._paused.discard(receiver_id)
+            self._standby.discard(receiver_id)
+            if power == 'paused':
+                self._paused.add(receiver_id)
+            elif power == 'standby':
+                self._standby.add(receiver_id)
+        for client in self.clients():
+            if client.key == receiver_id:
+                self._send_state(client)
+
+    def receiver_power(self, receiver_id):
+        """
+        'on', 'paused' or 'standby'
+        """
+        with self._lock:
+            if receiver_id in self._standby:
+                return 'standby'
+            if receiver_id in self._paused:
+                return 'paused'
+            return 'on'
+
     def identify(self, text, receiver_id=None):
         """
         Show ``text`` large on one receiver (or on all of them) for a few seconds, like "Identify Screens".
@@ -635,8 +671,8 @@ class NetworkDisplayServer(object):
             clients = list(self._clients)
         chunks = [ws_frame(json.dumps(message)), ws_frame(data, 0x2)]
         for client in clients:
-            if client.cached_mode:
-                continue        # it shows this item from its own cache; save the bandwidth
+            if client.cached_mode or self.receiver_power(client.key) != 'on':
+                continue        # it shows this item from its own cache, or it is paused; save the bandwidth
             client.enqueue(chunks, key='frame')
         return message['frame_id']
 
@@ -652,7 +688,10 @@ class NetworkDisplayServer(object):
         if client is not None:
             message['mode'] = delivery_mode(message['mode'], bool(cached and cached.get('id') in client.ready),
                                             client.capabilities)
-            if self.is_receiver_blank(client.key):
+            power = self.receiver_power(client.key)
+            if power != 'on':
+                message.update(mode='black', video=None, background=None, cached=None, power=power)
+            elif self.is_receiver_blank(client.key):
                 message['mode'] = 'black'
             client.cached_mode = message['mode'] == 'cached'
         return message

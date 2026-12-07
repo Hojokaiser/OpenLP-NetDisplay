@@ -107,7 +107,8 @@ def display_rows():
                      'size': '{width} x {height}'.format(width=geometry.width(), height=geometry.height()),
                      'is_display': screen.is_display, 'online': screen.is_online, 'connected': client is not None,
                      'cache': cache, 'number': screen.number,
-                     'blank': bool(manager is not None and manager.is_blank(screen))})
+                     'blank': bool(manager is not None and manager.is_blank(screen)),
+                     'power': manager.power(screen) if manager is not None else 'on'})
     return rows
 
 
@@ -124,6 +125,10 @@ def status_text(row):
         parts.append(translate('OpenLP.NetworkDisplays', 'found'))
     else:
         parts.append(translate('OpenLP.NetworkDisplays', 'offline'))
+    if row.get('power') == 'paused':
+        parts.append(translate('OpenLP.NetworkDisplays', 'paused'))
+    elif row.get('power') == 'standby':
+        parts.append(translate('OpenLP.NetworkDisplays', 'standby'))
     if row.get('blank'):
         parts.append(translate('OpenLP.NetworkDisplays', 'blanked'))
     if row['cache']:
@@ -230,6 +235,17 @@ class NetworkDisplayList(QtCore.QObject):
             manager.set_blank(screen, is_blank)
         self.refresh()
 
+    def set_power_selected(self, power):
+        """
+        Connect ('on'), disconnect ('paused'), switch on ('on') or put in standby ('standby') the selected displays
+        """
+        manager = _manager()
+        if manager is None:
+            return
+        for screen in self.selected_screens():
+            manager.set_power(screen, power)
+        self.refresh()
+
     def use_as_display(self, screen=None):
         """
         Make a network display the display, save it, and rebuild the live display for it
@@ -282,6 +298,11 @@ class NetworkDisplayList(QtCore.QObject):
                        lambda: self.blank_selected(True))
         menu.addAction(translate('OpenLP.NetworkDisplays', 'Show the live output'),
                        lambda: self.blank_selected(False))
+        menu.addSeparator()
+        menu.addAction(translate('OpenLP.NetworkDisplays', 'Pause (disconnect)'),
+                       lambda: self.set_power_selected('paused'))
+        menu.addAction(translate('OpenLP.NetworkDisplays', 'Standby'), lambda: self.set_power_selected('standby'))
+        menu.addAction(translate('OpenLP.NetworkDisplays', 'Switch on / resume'), lambda: self.set_power_selected('on'))
         menu.addSeparator()
         forget_action = menu.addAction(UiIcons().delete, translate('OpenLP.NetworkDisplays', 'Forget this display'),
                                        self.forget_selected)

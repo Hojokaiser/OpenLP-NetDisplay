@@ -87,9 +87,11 @@ class UiProjectorManager(object):
                                             tooltip=translate('OpenLP.ProjectorManager', 'Edit selected projector.'),
                                             triggers=self.on_edit_projector)
         self.one_toolbar.add_toolbar_action('delete_projector',
-                                            text=translate('OpenLP.ProjectorManager', 'Delete Projector'),
+                                            text=translate('OpenLP.ProjectorManager', 'Delete Projector or Display'),
                                             icon=UiIcons().delete,
-                                            tooltip=translate('OpenLP.ProjectorManager', 'Delete selected projector.'),
+                                            tooltip=translate('OpenLP.ProjectorManager',
+                                                              'Delete the selected projector, or forget the selected '
+                                                              'display.'),
                                             triggers=self.on_delete_projector)
         # Show source/view when projector connected
         self.one_toolbar.add_toolbar_action('source_view_projector',
@@ -99,95 +101,106 @@ class UiProjectorManager(object):
                                                               'Choose input source on selected projector.'),
                                             triggers=self.on_select_input)
         self.one_toolbar.add_toolbar_action('view_projector',
-                                            text=translate('OpenLP.ProjectorManager', 'View Projector'),
+                                            text=translate('OpenLP.ProjectorManager', 'Information'),
                                             icon=UiIcons().info,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'View selected projector information.'),
+                                                              'Show the selected projector\'s information, or show '
+                                                              'the selected display\'s name on it.'),
                                             triggers=self.on_status_projector)
         self.one_toolbar.addSeparator()
         self.one_toolbar.add_toolbar_action('connect_projector',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Connect to selected projector.'),
+                                                           'Connect the selected projector or display'),
                                             icon=UiIcons().projector_select_connect,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Connect to selected projector.'),
+                                                              'Connect the selected projector, or resume the selected '
+                                                              'display.'),
                                             triggers=self.on_connect_projector)
         self.one_toolbar.add_toolbar_action('connect_projector_multiple',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Connect to selected projectors'),
+                                                           'Connect the selected projectors and displays'),
                                             icon=UiIcons().projector_connect,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Connect to selected projectors.'),
+                                                              'Connect the selected projectors, and resume the '
+                                                              'selected displays.'),
                                             triggers=self.on_connect_projector)
         self.one_toolbar.add_toolbar_action('disconnect_projector',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Disconnect from selected projectors'),
+                                                           'Disconnect the selected projector or display'),
                                             icon=UiIcons().projector_select_disconnect,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Disconnect from selected projector.'),
+                                                              'Disconnect the selected projector, or pause the '
+                                                              'selected display.'),
                                             triggers=self.on_disconnect_projector)
         self.one_toolbar.add_toolbar_action('disconnect_projector_multiple',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Disconnect from selected projector'),
+                                                           'Disconnect the selected projectors and displays'),
                                             icon=UiIcons().projector_disconnect,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Disconnect from selected projectors.'),
+                                                              'Disconnect the selected projectors, and pause the '
+                                                              'selected displays.'),
                                             triggers=self.on_disconnect_projector)
         self.one_toolbar.addSeparator()
         self.one_toolbar.add_toolbar_action('poweron_projector',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Power on selected projector'),
+                                                           'Switch on the selected projector or display'),
                                             icon=UiIcons().projector_power_on,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Power on selected projector.'),
+                                                              'Switch on the selected projector, or wake up the '
+                                                              'selected display.'),
                                             triggers=self.on_poweron_projector)
         self.one_toolbar.add_toolbar_action('poweron_projector_multiple',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Power on selected projector'),
+                                                           'Switch on the selected projectors and displays'),
                                             icon=UiIcons().projector_on,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Power on selected projectors.'),
+                                                              'Switch on the selected projectors, and wake up the '
+                                                              'selected displays.'),
                                             triggers=self.on_poweron_projector)
         self.one_toolbar.add_toolbar_action('poweroff_projector',
-                                            text=translate('OpenLP.ProjectorManager', 'Standby selected projector'),
+                                            text=translate('OpenLP.ProjectorManager',
+                                                           'Put the selected projector or display in standby'),
                                             icon=UiIcons().projector_power_off,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Put selected projector in standby.'),
+                                                              'Put the selected projector or display in standby.'),
                                             triggers=self.on_poweroff_projector)
         self.one_toolbar.add_toolbar_action('poweroff_projector_multiple',
-                                            text=translate('OpenLP.ProjectorManager', 'Standby selected projector'),
+                                            text=translate('OpenLP.ProjectorManager',
+                                                           'Put the selected projectors and displays in standby'),
                                             icon=UiIcons().projector_off,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Put selected projectors in standby.'),
+                                                              'Put the selected projectors and displays in standby.'),
                                             triggers=self.on_poweroff_projector)
         self.one_toolbar.addSeparator()
         self.one_toolbar.add_toolbar_action('blank_projector',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Blank selected projector screen'),
+                                                           'Blank the selected projector or display'),
                                             icon=UiIcons().blank,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Blank selected projector screen'),
+                                                              'Blank the selected projector or display.'),
                                             triggers=self.on_blank_projector)
         self.one_toolbar.add_toolbar_action('blank_projector_multiple',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Blank selected projectors screen'),
+                                                           'Blank the selected projectors and displays'),
                                             icon=UiIcons().blank,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Blank selected projectors screen.'),
+                                                              'Blank the selected projectors and displays.'),
                                             triggers=self.on_blank_projector)
         self.one_toolbar.add_toolbar_action('show_projector',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Show selected projector screen'),
+                                                           'Show the selected projector or display'),
                                             icon=UiIcons().desktop,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Show selected projector screen.'),
+                                                              'Show the live output on the selected projector or '
+                                                              'display again.'),
                                             triggers=self.on_show_projector)
         self.one_toolbar.add_toolbar_action('show_projector_multiple',
                                             text=translate('OpenLP.ProjectorManager',
-                                                           'Show selected projector screen'),
+                                                           'Show the selected projectors and displays'),
                                             icon=UiIcons().desktop,
                                             tooltip=translate('OpenLP.ProjectorManager',
-                                                              'Show selected projectors screen.'),
+                                                              'Show the live output on the selected projectors and '
+                                                              'displays again.'),
                                             triggers=self.on_show_projector)
         self.layout.addWidget(self.one_toolbar)
         self.projector_one_widget = QtWidgets.QWidgetAction(self.one_toolbar)
@@ -524,6 +537,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.connect_to_host()
         else:
+            self.network_displays.set_power_selected('on')
             for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.connect_to_host()
 
@@ -603,6 +617,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.disconnect_from_host()
         else:
+            self.network_displays.set_power_selected('paused')
             for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.disconnect_from_host()
 
@@ -633,6 +648,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_power_off()
         else:
+            self.network_displays.set_power_selected('standby')
             for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_power_off()
 
@@ -646,6 +662,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_power_on()
         else:
+            self.network_displays.set_power_selected('on')
             for list_item in self.selected_projector_items():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_power_on()
 
@@ -921,8 +938,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
     def _update_icons_for_network_displays(self):
         """
-        Network displays are selected: Blank, Show, information (identify) and Delete (forget) work on them; they can
-        not be connected or switched on and off from here
+        Network displays are selected: every button but Add, Edit and Select input works on them
         """
         screens = self.network_displays.selected_screens()
         for name in ('connect_projector_multiple', 'disconnect_projector_multiple', 'poweron_projector_multiple',
@@ -930,7 +946,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
                      'source_view_projector', 'edit_projector'):
             self.get_toolbar_item(name, hidden=True)
         for name in ('connect_projector', 'disconnect_projector', 'poweron_projector', 'poweroff_projector'):
-            self.get_toolbar_item(name)
+            self.get_toolbar_item(name, enabled=True)
         self.get_toolbar_item('view_projector', enabled=True)
         self.get_toolbar_item('delete_projector', enabled=not any(screen.is_display for screen in screens))
         self.get_toolbar_item('blank_projector', enabled=True)

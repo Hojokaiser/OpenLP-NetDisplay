@@ -48,3 +48,8 @@ html, body {
 #identify { position: absolute; left: 0; right: 0; top: 0; padding: 2vh 0; display: none; z-index: 50;
   background: #0c0; color: #000; font: bold 6vh sans-serif; text-align: center; border-bottom: 0.6vh solid #000; }
 #identify.shown { display: block; }
+
+#power { position: absolute; left: 0; right: 0; bottom: 8vh; display: none; z-index: 40;
+  color: #888; font: 4vh sans-serif; text-align: center; }
+#power.shown { display: block; }
+html.standby, html.standby body { cursor: none; }
