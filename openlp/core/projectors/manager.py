@@ -42,6 +42,7 @@ from openlp.core.projectors.editform import ProjectorEditForm
 from openlp.core.projectors.pjlink import PJLink, PJLinkUDP
 from openlp.core.projectors.sourceselectform import SourceSelectSingle, SourceSelectTabs
 from openlp.core.ui.icons import UiIcons
+from openlp.core.display.network.displayswidget import NetworkDisplaysWidget
 from openlp.core.widgets.toolbar import OpenLPToolbar
 
 log = logging.getLogger(__name__)
@@ -190,7 +191,10 @@ class UiProjectorManager(object):
         self.projector_list_widget.setIconSize(QtCore.QSize(90, 50))
         self.projector_list_widget.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
         self.projector_list_widget.setObjectName('projector_list_widget')
-        self.layout.addWidget(self.projector_list_widget)
+        self.layout.addWidget(self.projector_list_widget, 1)
+        # TVs, receiver apps and projectors on the network that show the live output
+        self.network_displays_widget = NetworkDisplaysWidget(widget)
+        self.layout.addWidget(self.network_displays_widget, 1)
         self.projector_list_widget.customContextMenuRequested.connect(self.context_menu)
         self.projector_list_widget.itemDoubleClicked.connect(self.on_doubleclick_item)
         # Build the context menu

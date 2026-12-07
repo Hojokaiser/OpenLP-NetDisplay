@@ -122,7 +122,21 @@ class Bridge(object):
         self.veto = TerminateVeto()
 
     # ------------------------------------------------------------------ LibreOffice process
-    def start(self, timeout=90):
+    def start(self, timeout=90, attempts=3):
+        """
+        Start soffice and connect to it. soffice sometimes exits at once without an error (seen right after another
+        soffice was killed, and when a new profile is created): then it is started again, up to ``attempts`` times.
+        """
+        for attempt in range(1, attempts + 1):
+            try:
+                return self._start_once(timeout)
+            except BridgeError as error:
+                if attempt == attempts or self.process is None or self.process.returncode != 0:
+                    raise
+                log('soffice exited at once ({}), starting it again'.format(error))
+                time.sleep(2)
+
+    def _start_once(self, timeout):
         os.makedirs(self.profile, exist_ok=True)
         command = [self.soffice, '-env:UserInstallation=' + file_url(self.profile),
                    '--invisible', '--nologo', '--norestore', '--nodefault', '--nolockcheck',

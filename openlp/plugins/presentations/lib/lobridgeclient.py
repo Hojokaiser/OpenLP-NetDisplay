@@ -37,7 +37,7 @@ log = logging.getLogger(__name__)
 
 BRIDGE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lobridge.py')
 CREATE_NO_WINDOW = 0x08000000
-STRIP_PREFIXES = ('PYTHON', '_MEI', '_PYI', 'QT_', 'TCL_', 'TK_', 'SSL_CERT')
+STRIP_PREFIXES = ('PYTHON', '_MEI', '_PYI', 'QT_', 'PYSIDE', 'SHIBOKEN', 'TCL_', 'TK_', 'SSL_CERT')
 PATH_ARGS = ('path', 'folder')
 
 
@@ -45,16 +45,34 @@ class BridgeError(Exception):
     pass
 
 
+def _is_own_folder(folder):
+    """
+    Is ``folder`` part of the Python (or the frozen OpenLP) this program runs in? PySide6 puts its folder, full of Qt
+    and other DLLs, at the front of PATH; LibreOffice must not load those (soffice then quits at once).
+    """
+    if not folder:
+        return False
+    folder = os.path.normcase(os.path.abspath(folder))
+    roots = {sys.prefix, sys.base_prefix, getattr(sys, '_MEIPASS', '')}
+    for root in roots:
+        if root and (folder + os.sep).startswith(os.path.normcase(os.path.abspath(root)) + os.sep):
+            return True
+    return any(name in folder for name in ('pyside6', 'shiboken6', 'pyqt'))
+
+
 def child_environment():
     """
     The environment for LibreOffice's Python. Frozen OpenLP (PyInstaller) sets PYTHONHOME/PYTHONPATH,
-    _MEIPASS2, QT_PLUGIN_PATH, SSL_CERT_FILE, ... which would break another interpreter.
+    _MEIPASS2, QT_PLUGIN_PATH, SSL_CERT_FILE, ... which would break another interpreter, and PySide6 adds its own
+    folder to PATH.
     """
     env = {}
     for key, value in os.environ.items():
         if key.upper().startswith(STRIP_PREFIXES):
             continue
         env[key] = value
+    for key in [key for key in env if key.upper() == 'PATH']:
+        env[key] = os.pathsep.join(folder for folder in env[key].split(os.pathsep) if not _is_own_folder(folder))
     # PyInstaller on Linux replaces LD_LIBRARY_PATH and keeps the original in LD_LIBRARY_PATH_ORIG.
     if 'LD_LIBRARY_PATH_ORIG' in env:
         env['LD_LIBRARY_PATH'] = env.pop('LD_LIBRARY_PATH_ORIG')

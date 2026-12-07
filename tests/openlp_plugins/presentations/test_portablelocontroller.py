@@ -193,9 +193,16 @@ def test_child_environment_drops_frozen_variables():
     """
     Test that variables of a frozen OpenLP are not passed to LibreOffice's Python
     """
-    with patch.dict(os.environ, {'PYTHONHOME': 'x', 'QT_PLUGIN_PATH': 'y', 'KEEP_ME': 'z'}):
+    import sys
+    pyside = os.path.join(sys.prefix, 'Lib', 'site-packages', 'PySide6')
+    other = os.path.join(os.sep, 'Tools', 'bin')
+    with patch.dict(os.environ, {'PYTHONHOME': 'x', 'QT_PLUGIN_PATH': 'y', 'PYSIDE6_OPTION_PYTHON_ENUM': 'True',
+                                 'KEEP_ME': 'z', 'PATH': os.pathsep.join([pyside, other])}):
         env = child_environment()
     assert 'PYTHONHOME' not in env and 'QT_PLUGIN_PATH' not in env and env['KEEP_ME'] == 'z'
+    assert 'PYSIDE6_OPTION_PYTHON_ENUM' not in env
+    path_key = [key for key in env if key.upper() == 'PATH'][0]
+    assert env[path_key] == other
 
 
 def test_settings_group_shows_found_folder_and_saves(settings, tmp_path):
