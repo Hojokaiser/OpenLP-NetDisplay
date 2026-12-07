@@ -258,6 +258,20 @@ class NetworkDisplayManager(QtCore.QObject):
         if self.server is not None:
             self.server.identify(str(screen), screen.receiver_id if not screen.receiver_id.startswith('ip-') else None)
 
+    def set_blank(self, screen, is_blank):
+        """
+        Black out one network display, or show the live output on it again
+
+        :param openlp.core.display.screens.NetworkScreen screen: The screen
+        :param bool is_blank: True for black
+        """
+        if self.server is not None:
+            self.server.set_receiver_blank(screen.receiver_id, is_blank)
+            self.receivers_changed.emit()
+
+    def is_blank(self, screen):
+        return self.server is not None and self.server.is_receiver_blank(screen.receiver_id)
+
     # ------------------------------------------------------------------ streaming
     def is_streaming_wanted(self):
         """

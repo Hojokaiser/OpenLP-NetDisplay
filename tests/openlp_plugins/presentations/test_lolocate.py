@@ -144,3 +144,18 @@ def test_program_dir_prefers_the_setting(settings, portable, tmp_path):
         assert lolocate.program_dir() == os.path.abspath(str(program))
         settings.setValue(lolocate.SETTING_PATH, str(tmp_path / 'missing'))
         assert lolocate.program_dir() is None
+
+
+def test_profile_dir_short_enough(tmp_path):
+    """
+    Test that the LibreOffice profile is moved to a short folder when OpenLP's data folder is too deep for LibreOffice
+    """
+    deep = tmp_path / ('x' * 120)
+    with patch('openlp.plugins.presentations.lib.lolocate.data_dir', return_value=str(deep)):
+        path = lolocate.profile_dir()
+    if lolocate.IS_WIN:
+        assert len(path) <= lolocate.MAX_PROFILE_PATH and 'openlp-lo-' in path
+    else:
+        assert path == os.path.join(str(deep), 'profile')
+    with patch('openlp.plugins.presentations.lib.lolocate.data_dir', return_value='C:/OpenLP/data'):
+        assert lolocate.profile_dir() == os.path.join('C:/OpenLP/data', 'profile')

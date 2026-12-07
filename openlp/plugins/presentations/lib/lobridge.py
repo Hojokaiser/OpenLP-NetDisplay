@@ -37,6 +37,7 @@ when the OpenLP connection closes, or when its stdin closes (OpenLP died).
 import argparse
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -124,8 +125,9 @@ class Bridge(object):
     # ------------------------------------------------------------------ LibreOffice process
     def start(self, timeout=90, attempts=3):
         """
-        Start soffice and connect to it. soffice sometimes exits at once without an error (seen right after another
-        soffice was killed, and when a new profile is created): then it is started again, up to ``attempts`` times.
+        Start soffice and connect to it, up to ``attempts`` times. When soffice quits at once, the private profile is
+        damaged (LibreOffice crashes while starting, and its crash handler exits with code 0): the profile only
+        belongs to OpenLP, so it is removed and LibreOffice makes a new one.
         """
         for attempt in range(1, attempts + 1):
             try:
@@ -133,19 +135,50 @@ class Bridge(object):
             except BridgeError as error:
                 if attempt == attempts or self.process is None or self.process.returncode != 0:
                     raise
-                log('soffice exited at once ({}), starting it again'.format(error))
+                log('soffice exited at once ({}); starting it again with a new profile'.format(error))
+                shutil.rmtree(self.profile, ignore_errors=True)
                 time.sleep(2)
+
+    def prepare_profile(self):
+        """
+        Switch off LibreOffice's online updater in the private profile. Otherwise LibreOffice downloads an update into
+        the profile's "updates" folder, and every later start tries to install it and quits at once (exit code 0).
+        """
+        shutil.rmtree(os.path.join(self.profile, 'updates'), ignore_errors=True)
+        user = os.path.join(self.profile, 'user')
+        os.makedirs(user, exist_ok=True)
+        path = os.path.join(user, 'registrymodifications.xcu')
+        item = ('<item oor:path="/org.openoffice.Office.Update/Update"><prop oor:name="Enabled" oor:op="fuse">'
+                '<value>false</value></prop></item>')
+        try:
+            with open(path, encoding='utf-8') as handle:
+                content = handle.read()
+        except OSError:
+            content = ('<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/'
+                       'registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" '
+                       'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n</oor:items>\n')
+        enabled = '"/org.openoffice.Office.Update/Update"><prop oor:name="Enabled" oor:op="fuse"><value>{}</value>'
+        if enabled.format('false') in content:
+            return
+        if enabled.format('true') in content:
+            content = content.replace(enabled.format('true'), enabled.format('false'))
+        elif '</oor:items>' in content:
+            content = content.replace('</oor:items>', item + '\n</oor:items>', 1)
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write(content)
 
     def _start_once(self, timeout):
         os.makedirs(self.profile, exist_ok=True)
+        self.prepare_profile()
         command = [self.soffice, '-env:UserInstallation=' + file_url(self.profile),
                    '--invisible', '--nologo', '--norestore', '--nodefault', '--nolockcheck',
                    '--nofirststartwizard',
                    '--accept=pipe,name={};urp;StarOffice.ComponentContext'.format(self.pipe)]
         log('starting ' + ' '.join(command))
         flags = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
+        # Started in the profile folder, so that crash dumps do not end up in LibreOffice's own folder
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.DEVNULL, creationflags=flags)
+                                        stderr=subprocess.DEVNULL, creationflags=flags, cwd=self.profile)
         local = uno.getComponentContext()
         resolver = local.ServiceManager.createInstanceWithContext('com.sun.star.bridge.UnoUrlResolver', local)
         url = 'uno:pipe,name={};urp;StarOffice.ComponentContext'.format(self.pipe)

@@ -195,6 +195,9 @@ class UiProjectorManager(object):
         # TVs, receiver apps and projectors on the network that show the live output
         self.network_displays_widget = NetworkDisplaysWidget(widget)
         self.layout.addWidget(self.network_displays_widget, 1)
+        # The toolbar works on the selected projectors or on the selected network displays, never on both
+        self.network_displays_widget.tree.itemSelectionChanged.connect(self._on_network_selection_changed)
+        self.projector_list_widget.itemSelectionChanged.connect(self._on_projector_selection_changed)
         self.projector_list_widget.customContextMenuRequested.connect(self.context_menu)
         self.projector_list_widget.itemDoubleClicked.connect(self.on_doubleclick_item)
         # Build the context menu
@@ -457,15 +460,29 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         """
         self.projector_form.exec()
 
+    def _on_network_selection_changed(self):
+        if self.network_displays_widget.tree.selectedItems():
+            self.projector_list_widget.clearSelection()
+        self.update_icons()
+
+    def _on_projector_selection_changed(self):
+        if self.projector_list_widget.selectedItems():
+            self.network_displays_widget.tree.clearSelection()
+
+    def _network_selected(self):
+        return bool(self.network_displays_widget.selected_screens())
+
     def on_blank_projector(self, item=None, opt=None):
         """
-        Calls projector(s) thread to send blank screen command
+        Calls projector(s) thread to send blank screen command, or blanks the selected network displays
 
         :param item: Optional ProjectorItem() instance in case of direct call
         :param opt: (Deprecated)
         """
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_shutter_closed()
+        if self._network_selected():
+            return self.network_displays_widget.blank_selected(True)
         for list_item in self.projector_list_widget.selectedItems():
             list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_shutter_closed()
 
@@ -502,6 +519,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
         :param opt: Needed by PySide6
         """
+        if self._network_selected():
+            return self.network_displays_widget.forget_selected()
         list_item = self.projector_list_widget.item(self.projector_list_widget.currentRow())
         if list_item is None:
             return
@@ -623,6 +642,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         """
         if hasattr(item, 'pjlink'):
             return item.pjlink.set_shutter_open()
+        elif self._network_selected():
+            return self.network_displays_widget.blank_selected(False)
         else:
             for list_item in self.projector_list_widget.selectedItems():
                 list_item.data(QtCore.Qt.ItemDataRole.UserRole).pjlink.set_shutter_open()
@@ -633,6 +654,8 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
 
         :param opt: Needed by PySide6
         """
+        if self._network_selected():
+            return self.network_displays_widget.on_identify()
         lwi = self.projector_list_widget.item(self.projector_list_widget.currentRow())
         projector = lwi.data(QtCore.Qt.ItemDataRole.UserRole)
         message = '<b>{title}</b>: {data}<BR />'.format(title=translate('OpenLP.ProjectorManager', 'Name'),
@@ -876,6 +899,23 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
             # again (to avoid a broken list presented to the user).
             self.is_updating_status = False
 
+    def _update_icons_for_network_displays(self):
+        """
+        Network displays are selected: Blank, Show, information (identify) and Delete (forget) work on them; they can
+        not be connected or switched on and off from here
+        """
+        screens = self.network_displays_widget.selected_screens()
+        for name in ('connect_projector_multiple', 'disconnect_projector_multiple', 'poweron_projector_multiple',
+                     'poweroff_projector_multiple', 'blank_projector_multiple', 'show_projector_multiple',
+                     'source_view_projector', 'edit_projector'):
+            self.get_toolbar_item(name, hidden=True)
+        for name in ('connect_projector', 'disconnect_projector', 'poweron_projector', 'poweroff_projector'):
+            self.get_toolbar_item(name)
+        self.get_toolbar_item('view_projector', enabled=True)
+        self.get_toolbar_item('delete_projector', enabled=not any(screen.is_display for screen in screens))
+        self.get_toolbar_item('blank_projector', enabled=True)
+        self.get_toolbar_item('show_projector', enabled=True)
+
     def get_toolbar_item(self, name, enabled=False, hidden=False):
         item = self.one_toolbar.findChild(QtGui.QAction, name)
         if item == 0:
@@ -890,6 +930,9 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         Update the icons when the selected projectors change
         """
         log.debug('update_icons(): Checking for selected projector items in list')
+        if self._network_selected():
+            self._update_icons_for_network_displays()
+            return
         count = len(self.projector_list_widget.selectedItems())
         projector = None
         if count == 0:

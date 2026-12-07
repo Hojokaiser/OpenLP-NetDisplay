@@ -251,3 +251,48 @@ def test_udp_announcement_reaches_callback():
         assert received and received[0][1]['id'] == 'tv-9'
     finally:
         server.stop()
+
+
+def test_blank_one_receiver(server):
+    """
+    Test that one receiver (the entrance) can be blanked while another (the church) keeps the live output
+    """
+    # GIVEN: Two receivers and live pictures
+    church, church_receive = connect(server)
+    entrance, entrance_receive = connect(server)
+    church_receive('hello')
+    entrance_receive('hello')
+    church.send(json.dumps({'type': 'hello', 'protocol': 2, 'id': 'church'}))
+    entrance.send(json.dumps({'type': 'hello', 'protocol': 2, 'id': 'entrance'}))
+    assert wait_for(lambda: sorted(status['id'] for status in server.client_status()) == ['church', 'entrance'])
+    server.set_state('frame')
+
+    # WHEN: The entrance is blanked
+    server.set_receiver_blank('entrance', True)
+
+    # THEN: The entrance gets black, the church still gets pictures, and the status says so
+    while True:
+        state = entrance_receive('state')
+        if state['mode'] == 'black':
+            break
+    assert server.is_receiver_blank('entrance') and not server.is_receiver_blank('church')
+    blanks = {status['id']: status['blank'] for status in server.client_status()}
+    assert blanks == {'church': False, 'entrance': True}
+    server.set_state('frame', cached={'id': 'x', 'slide': 1})
+    while True:
+        state = church_receive('state')
+        if state.get('cached'):
+            break
+    assert state['mode'] == 'frame'
+
+    # WHEN: It is shown again
+    server.set_receiver_blank('entrance', False)
+
+    # THEN: It gets the live output again
+    while True:
+        state = entrance_receive('state')
+        if state['mode'] != 'black':
+            break
+    assert state['mode'] == 'frame'
+    church.close()
+    entrance.close()

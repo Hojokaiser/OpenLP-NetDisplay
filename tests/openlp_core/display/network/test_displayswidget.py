@@ -131,3 +131,32 @@ def test_widget_without_displays(registry, settings):
     assert widget.tree.topLevelItemCount() == 0
     assert 'http://10.0.0.2:4318/' in widget.empty_label.text()
     assert not widget.use_button.isEnabled()
+
+
+def test_blank_and_forget_selected(rooms):
+    """
+    Test that the selected rooms can be blanked and that a saved room that is switched off can be forgotten
+    """
+    screen_list, manager = rooms
+    manager.is_blank.return_value = False
+    widget = NetworkDisplaysWidget()
+    widget.stop_refreshing()
+    for index in range(widget.tree.topLevelItemCount()):
+        item = widget.tree.topLevelItem(index)
+        item.setSelected(item.data(0, QtCore.Qt.ItemDataRole.UserRole) in ('tv-entrance', 'tv-church'))
+    widget.blank_selected(True)
+    blanked = sorted(call.args[0].receiver_id for call in manager.set_blank.call_args_list)
+    assert blanked == ['tv-church', 'tv-entrance']
+    assert all(call.args[1] is True for call in manager.set_blank.call_args_list)
+    # The church is the display and is kept; the entrance is offline and forgotten
+    widget.forget_selected()
+    assert screen_list.get_network_screen('tv-entrance') is None
+    assert screen_list.get_network_screen('tv-church') is not None
+
+
+def test_status_blanked():
+    """
+    Test that a blanked room says so
+    """
+    row = {'is_display': False, 'connected': True, 'online': True, 'cache': '', 'blank': True}
+    assert NetworkDisplaysWidget.status_text(row) == 'Connected, blanked'

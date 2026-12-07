@@ -175,8 +175,22 @@ def data_dir():
     return os.path.join(str(AppLocation.get_section_data_path('presentations')), 'libreoffice-portable')
 
 
+# LibreOffice creates files about 120 characters deep inside its profile, and crashes at start-up when that goes past
+# Windows' 260 character path limit (its crash handler then exits with code 0)
+MAX_PROFILE_PATH = 120
+
+
 def profile_dir():
-    return os.path.join(data_dir(), 'profile')
+    """
+    The private LibreOffice profile of Impress (Portable): in OpenLP's data folder, or in a short folder in the temp
+    folder when that path would be too long for LibreOffice on Windows
+    """
+    path = os.path.join(data_dir(), 'profile')
+    if IS_WIN and len(path) > MAX_PROFILE_PATH:
+        import hashlib
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), 'openlp-lo-' + hashlib.sha1(path.encode('utf-8')).hexdigest()[:8])
+    return path
 
 
 def log_dir():

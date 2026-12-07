@@ -98,8 +98,18 @@ class PresentationTab(SettingsTab):
             self.left_layout.addWidget(self.portablelo_group_box)
         # setup layout
         self.left_layout.addStretch()
-        self.right_column.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
-        self.right_layout.addStretch()
+        # The page has one column of settings: give it the whole width (the LibreOffice folder needs the room)
+        self.right_column.setVisible(False)
+
+    def resizeEvent(self, event=None):
+        """
+        Use the whole width for the settings (the right column is not used on this page)
+        """
+        if event:
+            QtWidgets.QWidget.resizeEvent(self, event)
+        margins = self.tab_layout.contentsMargins()
+        self.left_column.setFixedWidth(max(self.width() - margins.left() - margins.right(),
+                                           self.left_column.minimumSizeHint().width()))
 
     def retranslate_ui(self):
         """

@@ -68,7 +68,8 @@ def display_rows():
                      'size': '{width} x {height}'.format(width=geometry.width(), height=geometry.height()),
                      'is_display': screen.is_display, 'online': screen.is_online, 'connected': client is not None,
                      'device': (client or {}).get('capabilities', {}).get('device', '') if client else '',
-                     'cache': cache, 'number': screen.number})
+                     'cache': cache, 'number': screen.number,
+                     'blank': bool(manager is not None and manager.is_blank(screen))})
     return rows
 
 
@@ -102,6 +103,7 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
         self.tree = QtWidgets.QTreeWidget(self)
         self.tree.setObjectName('network_displays_tree')
         self.tree.setRootIsDecorated(False)
+        self.tree.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setAlternatingRowColors(True)
         self.tree.setColumnCount(4)
         self.tree.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
@@ -158,6 +160,8 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
             parts.append(translate('OpenLP.NetworkDisplays', 'found'))
         else:
             parts.append(translate('OpenLP.NetworkDisplays', 'offline'))
+        if row.get('blank'):
+            parts.append(translate('OpenLP.NetworkDisplays', 'blanked'))
         if row['cache']:
             parts.append(translate('OpenLP.NetworkDisplays', 'service {progress}').format(progress=row['cache']))
         text = ', '.join(parts)
@@ -167,7 +171,8 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
         """
         Show the network displays as they are now, keeping the selection
         """
-        selected = self.selected_id()
+        selected = set(item.data(0, ID_ROLE) for item in self.tree.selectedItems())
+        current = self.selected_id()
         rows = display_rows()
         self.tree.clear()
         for row in rows:
@@ -182,9 +187,10 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
                     item.setForeground(column, self.palette().brush(QtGui.QPalette.ColorGroup.Disabled,
                                                                     QtGui.QPalette.ColorRole.Text))
             self.tree.addTopLevelItem(item)
-            if row['id'] == selected:
+            if row['id'] in selected:
                 item.setSelected(True)
-                self.tree.setCurrentItem(item)
+            if row['id'] == current:
+                self.tree.setCurrentItem(item, 0, QtCore.QItemSelectionModel.SelectionFlag.NoUpdate)
         for column in range(4):
             self.tree.resizeColumnToContents(column)
         manager = _manager()
@@ -206,6 +212,40 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
         items = self.tree.selectedItems()
         return items[0].data(0, ID_ROLE) if items else None
 
+    def selected_screens(self):
+        """
+        The network screens selected in the list
+        """
+        screen_list = ScreenList()
+        screens = [screen_list.get_network_screen(item.data(0, ID_ROLE)) for item in self.tree.selectedItems()]
+        return [screen for screen in screens if screen is not None]
+
+    def blank_selected(self, is_blank):
+        """
+        Black out the selected displays (for example the entrance) or show the live output on them again
+        """
+        manager = _manager()
+        if manager is None:
+            return
+        for screen in self.selected_screens():
+            manager.set_blank(screen, is_blank)
+        self.refresh()
+
+    def forget_selected(self):
+        """
+        Forget the selected displays that are not the display: their saved size is removed, and they disappear from the
+        list when they are switched off. They come back when they are found again.
+        """
+        screen_list = ScreenList()
+        for screen in self.selected_screens():
+            if screen.is_display:
+                continue
+            screen.custom_geometry = None
+            if not screen.is_online:
+                screen_list.set_network_screen_offline(screen.receiver_id)
+        Registry().get('settings').setValue('core/screens', screen_list.screen_settings_dict())
+        self.refresh()
+
     def _selected_screen(self):
         receiver_id = self.selected_id()
         return ScreenList().get_network_screen(receiver_id) if receiver_id else None
@@ -213,7 +253,8 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
     def _update_buttons(self):
         screen = self._selected_screen()
         self.identify_button.setEnabled(screen is not None and _manager() is not None)
-        self.use_button.setEnabled(screen is not None and not screen.is_display)
+        self.use_button.setEnabled(screen is not None and not screen.is_display and
+                                   len(self.tree.selectedItems()) == 1)
 
     def on_identify(self):
         screen = self._selected_screen()
@@ -248,4 +289,8 @@ class NetworkDisplaysWidget(QtWidgets.QWidget):
         menu.addAction(self.identify_button.text(), self.on_identify)
         use_action = menu.addAction(self.use_button.text(), self.on_use_as_display)
         use_action.setEnabled(self.use_button.isEnabled())
+        menu.addSeparator()
+        menu.addAction(translate('OpenLP.NetworkDisplays', 'Blank this display'), lambda: self.blank_selected(True))
+        menu.addAction(translate('OpenLP.NetworkDisplays', 'Show the live output'),
+                       lambda: self.blank_selected(False))
         menu.exec(self.tree.viewport().mapToGlobal(point))

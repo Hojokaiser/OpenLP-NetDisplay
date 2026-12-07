@@ -294,6 +294,13 @@ class WSClient(object):
         self._cond = threading.Condition()
         self._writer = threading.Thread(target=self._write_loop, name='receiver-ws-writer', daemon=True)
 
+    @property
+    def key(self):
+        """
+        The receiver's id, or one made from its address for receivers that send none (protocol 1)
+        """
+        return self.receiver_id or 'ip-{address}'.format(address=self.address[0] if self.address else '')
+
     def start(self):
         self._writer.start()
 
@@ -386,6 +393,7 @@ class NetworkDisplayServer(object):
         self._state = {'mode': 'black', 'video': None, 'background': None, 'cached': None}
         # Media clock: position (s) at monotonic time ``at`` (s), playing, rate
         self._clock = None
+        self._blanked = set()         # receiver ids that show black whatever is live (blanked one by one)
         self.on_client_change = None  # optional callback(count)
         self.on_announcement = None   # optional callback(address, dict) for UDP announcements from receivers
         self.server_id = ''           # this OpenLP's id in beacons, so receivers can tell two OpenLPs apart
@@ -509,7 +517,8 @@ class NetworkDisplayServer(object):
                            'id': client.receiver_id, 'role': client.role, 'protocol': client.protocol,
                            'capabilities': dict(client.capabilities), 'width': client.width,
                            'height': client.height, 'ready_items': len(client.ready), 'progress': progress,
-                           'cached_mode': client.cached_mode})
+                           'cached_mode': client.cached_mode,
+                           'blank': self.is_receiver_blank(client.key)})
         return status
 
     def set_state(self, mode, video=None, background=None, cached=None):
@@ -582,6 +591,26 @@ class NetworkDisplayServer(object):
             return clock['position'] + (server_clock() - clock['at']) * clock['rate']
         return clock['position']
 
+    def set_receiver_blank(self, receiver_id, is_blank):
+        """
+        Black out one receiver (for example the TV in the entrance) while the others keep showing the live output
+
+        :param str receiver_id: The receiver's id
+        :param bool is_blank: True to show black, False to show the live output again
+        """
+        with self._lock:
+            if is_blank:
+                self._blanked.add(receiver_id)
+            else:
+                self._blanked.discard(receiver_id)
+        for client in self.clients():
+            if client.key == receiver_id:
+                self._send_state(client)
+
+    def is_receiver_blank(self, receiver_id):
+        with self._lock:
+            return receiver_id in self._blanked
+
     def identify(self, text, receiver_id=None):
         """
         Show ``text`` large on one receiver (or on all of them) for a few seconds, like "Identify Screens".
@@ -623,6 +652,8 @@ class NetworkDisplayServer(object):
         if client is not None:
             message['mode'] = delivery_mode(message['mode'], bool(cached and cached.get('id') in client.ready),
                                             client.capabilities)
+            if self.is_receiver_blank(client.key):
+                message['mode'] = 'black'
             client.cached_mode = message['mode'] == 'cached'
         return message
 
