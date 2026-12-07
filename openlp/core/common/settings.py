@@ -426,6 +426,8 @@ class Settings(QtCore.QSettings):
         'presentations/override app': QtCore.Qt.CheckState.Unchecked,
         'presentations/maclo': QtCore.Qt.CheckState.Checked,
         'presentations/Impress': QtCore.Qt.CheckState.Checked,
+        'presentations/LibreOfficePortable': QtCore.Qt.CheckState.Checked,
+        'presentations/libreoffice portable path': '',
         'presentations/Powerpoint': QtCore.Qt.CheckState.Checked,
         'presentations/Pdf': QtCore.Qt.CheckState.Checked,
         'presentations/Keynote': QtCore.Qt.CheckState.Checked,

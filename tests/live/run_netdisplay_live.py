@@ -142,6 +142,21 @@ def add_custom_slide():
     return media_item
 
 
+def save_presentation_tab():
+    """Save a picture of Settings -> Presentations and which presentation controllers are available"""
+    plugin = Registry().get('plugin_manager').get_plugin_by_name('presentations')
+    tab = plugin.settings_tab
+    tab.load()
+    tab.tab_visible()
+    tab.resize(900, 1000)
+    tab.grab().save(str(OUTPUT / 'presentations-tab.png'))
+    group = tab.portablelo_group_box
+    report('presentations-tab.json', {
+        'controllers': {name: controller.is_available() for name, controller in plugin.controllers.items()},
+        'portable_path': group.path_edit.text() if group else None,
+        'portable_status': group.status_label.text() if group else None})
+
+
 def scenario():
     steps = [('startup', lambda: None)]
     if MEDIA is not None:
@@ -160,6 +175,10 @@ def scenario():
                 Registry().get('live_controller'), 3000)),
             ('pdf-live', lambda: add_file('presentations', MEDIA / 'live-test.pdf').on_live_click()),
             ('pdf-next', lambda: Registry().get('live_controller').on_slide_selected_next()),
+            ('presentations-tab', save_presentation_tab),
+            ('pptx-live', lambda: add_file('presentations', MEDIA / 'live-test.pptx').on_live_click()),
+            ('pptx-next', lambda: Registry().get('live_controller').on_slide_selected_next()),
+            ('pptx-next2', lambda: Registry().get('live_controller').on_slide_selected_next()),
             ('blank', lambda: Registry().get('live_controller').on_blank_display(True)),
         ]
     queue = list(steps)

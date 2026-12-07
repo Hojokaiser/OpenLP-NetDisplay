@@ -23,6 +23,10 @@ from PySide6 import QtCore, QtWidgets
 
 from openlp.core.common.i18n import UiStrings, translate
 from openlp.core.lib.settingstab import SettingsTab
+from openlp.plugins.presentations.lib.portablelogroup import PortableLOGroupBox
+
+
+PORTABLE_LO = 'LibreOfficePortable'
 
 
 class PresentationTab(SettingsTab):
@@ -85,6 +89,13 @@ class PresentationTab(SettingsTab):
         self.odp_display_check_box.setObjectName('odp_display_check_box')
         self.impress_layout.addWidget(self.odp_display_check_box)
         self.left_layout.addWidget(self.impress_group_box)
+        # Impress (Portable): the LibreOffice folder
+        self.portablelo_group_box = None
+        if PORTABLE_LO in self.controllers:
+            self.portablelo_group_box = PortableLOGroupBox(self.left_column)
+            self.portablelo_group_box.on_folder_changed = self.controllers[PORTABLE_LO].reset_availability
+            self.presenter_check_boxes[PORTABLE_LO].toggled.connect(self._update_portablelo_group)
+            self.left_layout.addWidget(self.portablelo_group_box)
         # setup layout
         self.left_layout.addStretch()
         self.right_column.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
@@ -149,6 +160,18 @@ class PresentationTab(SettingsTab):
         self.odp_display_check_box.setChecked(
             self.settings.value('presentations/impress use display setting') == QtCore.Qt.CheckState.Checked)
         self.odp_display_check_box.setEnabled(impress_available)
+        if self.portablelo_group_box is not None:
+            self.portablelo_group_box.load()
+            self._update_portablelo_group()
+
+    def _update_portablelo_group(self, *args):
+        """
+        The LibreOffice folder is greyed out while "Impress (Portable)" is unticked, but stays editable while it is
+        unavailable (otherwise a wrong folder could never be corrected)
+        """
+        if self.portablelo_group_box is not None:
+            checkbox = self.presenter_check_boxes[PORTABLE_LO]
+            self.portablelo_group_box.setEnabled(checkbox.isChecked() or not checkbox.isEnabled())
 
     def save(self):
         """
@@ -157,6 +180,9 @@ class PresentationTab(SettingsTab):
         """
         if not self.activated:
             return
+        if self.portablelo_group_box is not None:
+            # Before the controllers, so that a new LibreOffice folder is used to decide whether it is available
+            self.portablelo_group_box.save()
         changed = False
         for key in self.controllers:
             controller = self.controllers[key]
@@ -202,3 +228,4 @@ class PresentationTab(SettingsTab):
             checkbox = self.presenter_check_boxes[controller.name]
             checkbox.setEnabled(controller.is_available())
             self.set_controller_text(checkbox, controller)
+        self._update_portablelo_group()
