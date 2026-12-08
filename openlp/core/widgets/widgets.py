@@ -26,7 +26,10 @@ from PySide6 import QtCore, QtWidgets
 from openlp.core.common.i18n import translate
 from openlp.core.common.registry import Registry
 from openlp.core.common.settings import ProxyMode
+from openlp.core.display.network.displayswidget import blank_screens, forget_screens, identify_screens, \
+    set_screens_power
 from openlp.core.lib.ui import critical_error_message_box
+from openlp.core.ui.icons import UiIcons
 
 
 SCREENS_LAYOUT_STYLE = """
@@ -302,8 +305,39 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         self.screen_button_group.setExclusive(True)
         self.screen_button_group.setObjectName('screen_button_group')
         self.layout.addLayout(self.identify_layout)
-        # The displays on the network, like in the Projector/Smart TV Controller panel
+        # The displays on the network, with the same buttons as the Projector/Smart TV Controller panel
+        self.network_toolbar = QtWidgets.QToolBar(self)
+        self.network_toolbar.setObjectName('network_toolbar')
+        self.network_toolbar.setIconSize(QtCore.QSize(16, 16))
+        self.network_actions = {}
+        for name, icon, handler in (
+                ('forget', UiIcons().delete, lambda: self._network_action(forget_screens)),
+                ('identify', UiIcons().info, lambda: self._network_action(identify_screens)),
+                (None, None, None),
+                ('connect', UiIcons().projector_select_connect,
+                 lambda: self._network_action(set_screens_power, 'on')),
+                ('disconnect', UiIcons().projector_select_disconnect,
+                 lambda: self._network_action(set_screens_power, 'paused')),
+                (None, None, None),
+                ('power_on', UiIcons().projector_power_on, lambda: self._network_action(set_screens_power, 'on')),
+                ('standby', UiIcons().projector_power_off,
+                 lambda: self._network_action(set_screens_power, 'standby')),
+                (None, None, None),
+                ('blank', UiIcons().blank, lambda: self._network_action(blank_screens, True)),
+                ('show', UiIcons().desktop, lambda: self._network_action(blank_screens, False)),
+                (None, None, None),
+                ('use', UiIcons().live, self.on_use_network_display)):
+            if name is None:
+                self.network_toolbar.addSeparator()
+                continue
+            action = self.network_toolbar.addAction(icon, '')
+            action.setObjectName('network_{name}_action'.format(name=name))
+            action.triggered.connect(handler)
+            self.network_actions[name] = action
+        self.layout.addWidget(self.network_toolbar)
         self.network_list = QtWidgets.QTreeWidget(self)
+        self.network_list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.network_list.itemSelectionChanged.connect(self._update_network_actions)
         self.network_list.setObjectName('network_list')
         self.network_list.setRootIsDecorated(False)
         self.network_list.setAlternatingRowColors(True)
@@ -347,6 +381,7 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         self.top_label.setText(translate('OpenLP.ScreensTab', 'Top:'))
         self.height_label.setText(translate('OpenLP.ScreensTab', 'Height:'))
         self.identify_button.setText(translate('OpenLP.ScreensTab', 'Identify Screens'))
+        self.retranslate_network_actions()
 
     def on_display_clicked(self, is_checked):
         if not is_checked:
@@ -464,6 +499,65 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
         for column in range(5):
             self.network_list.resizeColumnToContents(column)
         self.network_list.setVisible(bool(rows))
+        self.network_toolbar.setVisible(bool(rows))
+        self._update_network_actions()
+
+    def selected_network_screens(self):
+        """
+        The network displays selected in the list
+        """
+        numbers = [item.data(0, QtCore.Qt.ItemDataRole.UserRole) for item in self.network_list.selectedItems()]
+        return [screen for screen in self.screens if screen.is_network and screen.number in numbers]
+
+    def _network_action(self, action, *args):
+        """
+        Carry out a button of the network display list on the selected displays, then show the new state
+        """
+        screens = self.selected_network_screens()
+        if screens:
+            action(screens, *args)
+        QtCore.QTimer.singleShot(300, self._update_network_list)
+
+    def on_use_network_display(self):
+        """
+        Make the selected network display the display (saved with the other settings, like the check box)
+        """
+        screens = self.selected_network_screens()
+        if len(screens) != 1:
+            return
+        for button in self.screen_button_group.buttons():
+            if button.screen is screens[0]:
+                button.click()
+        self.use_screen_check_box.setChecked(True)
+        self.display_group_box.setChecked(True)
+        self.on_display_clicked(True)
+
+    def _update_network_actions(self):
+        screens = self.selected_network_screens()
+        has_manager = network_display_manager() is not None
+        for name, action in self.network_actions.items():
+            enabled = bool(screens) and (has_manager or name == 'forget')
+            if name == 'forget':
+                enabled = enabled and not any(screen.is_display for screen in screens)
+            elif name == 'use':
+                enabled = len(screens) == 1 and not screens[0].is_display
+            action.setEnabled(enabled)
+
+    def retranslate_network_actions(self):
+        texts = {
+            'forget': translate('OpenLP.ScreensTab', 'Forget the selected displays'),
+            'identify': translate('OpenLP.ScreensTab', 'Show the name on the selected displays'),
+            'connect': translate('OpenLP.ScreensTab', 'Connect the selected displays'),
+            'disconnect': translate('OpenLP.ScreensTab', 'Disconnect (pause) the selected displays'),
+            'power_on': translate('OpenLP.ScreensTab', 'Switch on the selected displays'),
+            'standby': translate('OpenLP.ScreensTab', 'Put the selected displays in standby'),
+            'blank': translate('OpenLP.ScreensTab', 'Blank the selected displays'),
+            'show': translate('OpenLP.ScreensTab', 'Show the selected displays again'),
+            'use': translate('OpenLP.ScreensTab', 'Use the selected display as the display'),
+        }
+        for name, text in texts.items():
+            self.network_actions[name].setText(text)
+            self.network_actions[name].setToolTip(text)
 
     def on_network_row_clicked(self, item, column=0):
         """

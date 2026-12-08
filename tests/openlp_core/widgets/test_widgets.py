@@ -639,3 +639,47 @@ def test_screens_tab_lists_network_displays(registry, settings):
         assert widget.current_screen is tv
     finally:
         screen_list.screens = []
+
+
+def test_screens_tab_network_buttons(registry, settings):
+    """
+    Test that the network display list in Settings -> Screens has the Projector/Smart TV Controller's buttons, and
+    that they act on the selected displays
+    """
+    from openlp.core.display.screens import ScreenList
+    # GIVEN: A laptop screen and two TVs, the hall TV selected in the list
+    screen_list = ScreenList()
+    screen_list.screens = [Screen(0, QtCore.QRect(0, 0, 1366, 768), is_primary=True, is_display=True)]
+    hall, _ = screen_list.add_network_screen('tv-1', 'Hall', 1920, 1080, '10.0.0.10')
+    screen_list.add_network_screen('tv-2', 'Entrance', 1920, 1080, '10.0.0.11')
+    manager = MagicMock(**{'is_blank.return_value': False, 'power.return_value': 'on', 'is_running.return_value': True,
+                           'urls.return_value': []})
+    manager.server.client_status.return_value = []
+    registry.register('network_display_manager', manager)
+    try:
+        widget = ScreenSelectionWidget(None, screen_list)
+        widget.load()
+        assert set(widget.network_actions) == {'forget', 'identify', 'connect', 'disconnect', 'power_on', 'standby',
+                                               'blank', 'show', 'use'}
+        assert not widget.network_actions['blank'].isEnabled()
+        widget.network_list.topLevelItem(0).setSelected(True)
+        assert widget.selected_network_screens() == [hall]
+        assert widget.network_actions['blank'].isEnabled()
+
+        # WHEN: Blank, Standby and Show the name are pressed
+        widget.network_actions['blank'].trigger()
+        widget.network_actions['standby'].trigger()
+        widget.network_actions['identify'].trigger()
+
+        # THEN: The manager acts on the hall TV
+        manager.set_blank.assert_called_once_with(hall, True)
+        manager.set_power.assert_called_once_with(hall, 'standby')
+        manager.identify.assert_called_once_with(hall)
+
+        # WHEN: "Use as display" is pressed
+        widget.network_actions['use'].trigger()
+
+        # THEN: The hall TV is the display (saved with the other settings)
+        assert hall.is_display and not screen_list.screens[0].is_display
+    finally:
+        screen_list.screens = []

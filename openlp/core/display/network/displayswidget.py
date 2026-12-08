@@ -148,6 +148,51 @@ def row_text(row):
     return '{name}\n{details}'.format(name=row['name'], details=' - '.join(details))
 
 
+def identify_screens(screens):
+    """
+    Show each display's name on the display itself
+    """
+    manager = _manager()
+    if manager is not None:
+        for screen in screens:
+            manager.identify(screen)
+
+
+def blank_screens(screens, is_blank):
+    """
+    Black out displays (for example the entrance), or show the live output on them again
+    """
+    manager = _manager()
+    if manager is not None:
+        for screen in screens:
+            manager.set_blank(screen, is_blank)
+
+
+def set_screens_power(screens, power):
+    """
+    Connect / switch on ('on'), disconnect ('paused') or put in standby ('standby') displays
+    """
+    manager = _manager()
+    if manager is not None:
+        for screen in screens:
+            manager.set_power(screen, power)
+
+
+def forget_screens(screens):
+    """
+    Forget displays that are not the display: their saved size is removed, and they disappear from the lists when they
+    are switched off. They come back when they are found again.
+    """
+    screen_list = ScreenList()
+    for screen in screens:
+        if screen.is_display:
+            continue
+        screen.custom_geometry = None
+        if not screen.is_online:
+            screen_list.set_network_screen_offline(screen.receiver_id)
+    Registry().get('settings').setValue('core/screens', screen_list.screen_settings_dict())
+
+
 class NetworkDisplayList(QtCore.QObject):
     """
     Keeps the network displays' rows in a list widget (the Projector/Smart TV Controller list) up to date, and carries
@@ -218,32 +263,20 @@ class NetworkDisplayList(QtCore.QObject):
         """
         Show each selected display's name on the display itself
         """
-        manager = _manager()
-        if manager is None:
-            return
-        for screen in self.selected_screens() if screens is None else screens:
-            manager.identify(screen)
+        identify_screens(self.selected_screens() if screens is None else screens)
 
     def blank_selected(self, is_blank):
         """
         Black out the selected displays (for example the entrance) or show the live output on them again
         """
-        manager = _manager()
-        if manager is None:
-            return
-        for screen in self.selected_screens():
-            manager.set_blank(screen, is_blank)
+        blank_screens(self.selected_screens(), is_blank)
         self.refresh()
 
     def set_power_selected(self, power):
         """
         Connect ('on'), disconnect ('paused'), switch on ('on') or put in standby ('standby') the selected displays
         """
-        manager = _manager()
-        if manager is None:
-            return
-        for screen in self.selected_screens():
-            manager.set_power(screen, power)
+        set_screens_power(self.selected_screens(), power)
         self.refresh()
 
     def use_as_display(self, screen=None):
@@ -270,14 +303,7 @@ class NetworkDisplayList(QtCore.QObject):
         Forget the selected displays that are not the display: their saved size is removed, and they disappear from the
         list when they are switched off. They come back when they are found again.
         """
-        screen_list = ScreenList()
-        for screen in self.selected_screens():
-            if screen.is_display:
-                continue
-            screen.custom_geometry = None
-            if not screen.is_online:
-                screen_list.set_network_screen_offline(screen.receiver_id)
-        Registry().get('settings').setValue('core/screens', screen_list.screen_settings_dict())
+        forget_screens(self.selected_screens())
         self.refresh()
 
     def context_menu(self, point, item):
