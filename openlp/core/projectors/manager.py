@@ -42,52 +42,11 @@ from openlp.core.projectors.editform import ProjectorEditForm
 from openlp.core.projectors.pjlink import PJLink, PJLinkUDP
 from openlp.core.projectors.sourceselectform import SourceSelectSingle, SourceSelectTabs
 from openlp.core.ui.icons import UiIcons
-from openlp.core.display.network.displayswidget import NetworkDisplayList, is_network_item
+from openlp.core.display.network.displayswidget import NetworkDisplayList, is_network_item, toolbar_labels
 from openlp.core.widgets.toolbar import OpenLPToolbar
 
 log = logging.getLogger(__name__)
 log.debug('projectormanager loaded')
-
-
-def toolbar_labels(kind):
-    """
-    The toolbar's labels for what is selected, so a display is never called a projector.
-
-    :param str kind: 'projector' (projectors only, or nothing), 'display' (network displays only) or 'mixed'
-    :return: {action name: (text, tooltip)}
-    :rtype: dict
-    """
-    if kind == 'display':
-        one, many = translate('OpenLP.ProjectorManager', 'display'), translate('OpenLP.ProjectorManager', 'displays')
-    elif kind == 'mixed':
-        one = many = translate('OpenLP.ProjectorManager', 'projectors and displays')
-    else:
-        one = translate('OpenLP.ProjectorManager', 'projector')
-        many = translate('OpenLP.ProjectorManager', 'projectors')
-    labels = {
-        'connect_projector': translate('OpenLP.ProjectorManager', 'Connect the selected {what}'),
-        'connect_projector_multiple': translate('OpenLP.ProjectorManager', 'Connect the selected {whats}'),
-        'disconnect_projector': translate('OpenLP.ProjectorManager', 'Disconnect the selected {what}'),
-        'disconnect_projector_multiple': translate('OpenLP.ProjectorManager', 'Disconnect the selected {whats}'),
-        'poweron_projector': translate('OpenLP.ProjectorManager', 'Switch on the selected {what}'),
-        'poweron_projector_multiple': translate('OpenLP.ProjectorManager', 'Switch on the selected {whats}'),
-        'poweroff_projector': translate('OpenLP.ProjectorManager', 'Put the selected {what} in standby'),
-        'poweroff_projector_multiple': translate('OpenLP.ProjectorManager', 'Put the selected {whats} in standby'),
-        'blank_projector': translate('OpenLP.ProjectorManager', 'Blank the selected {what}'),
-        'blank_projector_multiple': translate('OpenLP.ProjectorManager', 'Blank the selected {whats}'),
-        'show_projector': translate('OpenLP.ProjectorManager', 'Show the selected {what} again'),
-        'show_projector_multiple': translate('OpenLP.ProjectorManager', 'Show the selected {whats} again'),
-    }
-    result = {name: (text.format(what=one, whats=many),) * 2 for name, text in labels.items()}
-    if kind == 'display':
-        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Forget the selected display'),) * 2
-        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'Show the name on the selected display'),) * 2
-    else:
-        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Delete Projector'),
-                                      translate('OpenLP.ProjectorManager', 'Delete selected projector.'))
-        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'View Projector'),
-                                    translate('OpenLP.ProjectorManager', 'View selected projector information.'))
-    return result
 
 
 def projector_row_text(name, address):

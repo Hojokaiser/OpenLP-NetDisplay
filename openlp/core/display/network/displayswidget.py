@@ -30,6 +30,7 @@ from openlp.core.common.i18n import translate
 from openlp.core.common.registry import Registry
 from openlp.core.display.screens import ScreenList
 from openlp.core.ui.icons import UiIcons
+from openlp.core.widgets.toolbar import OpenLPToolbar
 
 REFRESH_MS = 2000
 ID_ROLE = QtCore.Qt.ItemDataRole.UserRole
@@ -58,6 +59,47 @@ def device_type_name(device):
         'projector': translate('OpenLP.NetworkDisplays', 'Network projector'),
     }
     return names.get((device or '').lower(), translate('OpenLP.NetworkDisplays', 'Network display'))
+
+
+def toolbar_labels(kind):
+    """
+    The toolbar's labels for what is selected, so a display is never called a projector.
+
+    :param str kind: 'projector' (projectors only, or nothing), 'display' (network displays only) or 'mixed'
+    :return: {action name: (text, tooltip)}
+    :rtype: dict
+    """
+    if kind == 'display':
+        one, many = translate('OpenLP.ProjectorManager', 'display'), translate('OpenLP.ProjectorManager', 'displays')
+    elif kind == 'mixed':
+        one = many = translate('OpenLP.ProjectorManager', 'projectors and displays')
+    else:
+        one = translate('OpenLP.ProjectorManager', 'projector')
+        many = translate('OpenLP.ProjectorManager', 'projectors')
+    labels = {
+        'connect_projector': translate('OpenLP.ProjectorManager', 'Connect the selected {what}'),
+        'connect_projector_multiple': translate('OpenLP.ProjectorManager', 'Connect the selected {whats}'),
+        'disconnect_projector': translate('OpenLP.ProjectorManager', 'Disconnect the selected {what}'),
+        'disconnect_projector_multiple': translate('OpenLP.ProjectorManager', 'Disconnect the selected {whats}'),
+        'poweron_projector': translate('OpenLP.ProjectorManager', 'Switch on the selected {what}'),
+        'poweron_projector_multiple': translate('OpenLP.ProjectorManager', 'Switch on the selected {whats}'),
+        'poweroff_projector': translate('OpenLP.ProjectorManager', 'Put the selected {what} in standby'),
+        'poweroff_projector_multiple': translate('OpenLP.ProjectorManager', 'Put the selected {whats} in standby'),
+        'blank_projector': translate('OpenLP.ProjectorManager', 'Blank the selected {what}'),
+        'blank_projector_multiple': translate('OpenLP.ProjectorManager', 'Blank the selected {whats}'),
+        'show_projector': translate('OpenLP.ProjectorManager', 'Show the selected {what} again'),
+        'show_projector_multiple': translate('OpenLP.ProjectorManager', 'Show the selected {whats} again'),
+    }
+    result = {name: (text.format(what=one, whats=many),) * 2 for name, text in labels.items()}
+    if kind == 'display':
+        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Forget the selected display'),) * 2
+        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'Show the name on the selected display'),) * 2
+    else:
+        result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Delete Projector'),
+                                      translate('OpenLP.ProjectorManager', 'Delete selected projector.'))
+        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'View Projector'),
+                                    translate('OpenLP.ProjectorManager', 'View selected projector information.'))
+    return result
 
 
 class NetworkDisplayEntry(object):
@@ -202,9 +244,12 @@ class NetworkDisplayList(QtCore.QObject):
     def __init__(self, list_widget, parent=None):
         super().__init__(parent)
         self.list_widget = list_widget
-        if hasattr(Registry(), 'service_list'):
+        self._registered = hasattr(Registry(), 'service_list')
+        if self._registered:
             Registry().register_function('network_screens_changed', self.refresh)
             Registry().register_function('config_screen_changed', self.refresh)
+            # A list in a dialog (the first time wizard) goes away before OpenLP does
+            list_widget.destroyed.connect(lambda *args: self.unregister())
         self._timer_id = self.startTimer(REFRESH_MS)
         self.refresh()
 
@@ -215,9 +260,22 @@ class NetworkDisplayList(QtCore.QObject):
         if event.timerId() == self._timer_id and self.list_widget.isVisible():
             self.refresh()
 
+    def unregister(self, *args):
+        """
+        Stop following changes (the list widget is gone)
+        """
+        if self._registered:
+            self._registered = False
+            Registry().remove_function('network_screens_changed', self.refresh)
+            Registry().remove_function('config_screen_changed', self.refresh)
+        self.stop_refreshing()
+
     def stop_refreshing(self):
         if self._timer_id:
-            self.killTimer(self._timer_id)
+            try:
+                self.killTimer(self._timer_id)
+            except RuntimeError:
+                pass        # already being deleted together with its widget
             self._timer_id = 0
 
     # ------------------------------------------------------------------ rows
@@ -334,3 +392,108 @@ class NetworkDisplayList(QtCore.QObject):
                                        self.forget_selected)
         forget_action.setEnabled(not screen.is_display)
         menu.exec(self.list_widget.mapToGlobal(point))
+
+
+class NetworkDisplaysPanel(QtWidgets.QWidget):
+    """
+    The network displays with the Projector/Smart TV Controller's toolbar and list rows, for places that show only
+    network displays (Settings -> Screens). The buttons have the same names, icons and labels as in the panel.
+    """
+    # Toolbar buttons in the Projector/Smart TV Controller's order: (name, icon)
+    BUTTONS = (('delete_projector', 'delete'), ('view_projector', 'info'), None,
+               ('connect_projector', 'projector_select_connect'),
+               ('disconnect_projector', 'projector_select_disconnect'), None,
+               ('poweron_projector', 'projector_power_on'), ('poweroff_projector', 'projector_power_off'), None,
+               ('blank_projector', 'blank'), ('show_projector', 'desktop'), None,
+               ('use_display', 'live'))
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName('network_displays_panel')
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.toolbar = OpenLPToolbar(self)
+        self.toolbar.setObjectName('network_displays_toolbar')
+        handlers = {
+            'delete_projector': lambda: self._act(forget_screens),
+            'view_projector': lambda: self._act(identify_screens),
+            'connect_projector': lambda: self._act(set_screens_power, 'on'),
+            'disconnect_projector': lambda: self._act(set_screens_power, 'paused'),
+            'poweron_projector': lambda: self._act(set_screens_power, 'on'),
+            'poweroff_projector': lambda: self._act(set_screens_power, 'standby'),
+            'blank_projector': lambda: self._act(blank_screens, True),
+            'show_projector': lambda: self._act(blank_screens, False),
+            'use_display': self.on_use_as_display,
+        }
+        for button in self.BUTTONS:
+            if button is None:
+                self.toolbar.addSeparator()
+                continue
+            name, icon = button
+            self.toolbar.add_toolbar_action(name, icon=getattr(UiIcons(), icon), triggers=handlers[name])
+        layout.addWidget(self.toolbar)
+        self.list_widget = QtWidgets.QListWidget(self)
+        self.list_widget.setObjectName('network_displays_list')
+        self.list_widget.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.list_widget.setAlternatingRowColors(True)
+        self.list_widget.setIconSize(QtCore.QSize(90, 50))
+        self.list_widget.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        layout.addWidget(self.list_widget)
+        self.displays = NetworkDisplayList(self.list_widget, self)
+        self.list_widget.customContextMenuRequested.connect(self.on_context_menu)
+        self.list_widget.itemDoubleClicked.connect(
+            lambda item: self.displays.identify([item.data(ID_ROLE).screen]))
+        self.list_widget.itemSelectionChanged.connect(self.update_buttons)
+        self.on_use_as_display_requested = None     # set by a settings page that applies the display itself
+        self.retranslate_ui()
+        self.update_buttons()
+
+    def retranslate_ui(self):
+        labels = toolbar_labels('display')
+        labels['use_display'] = (translate('OpenLP.NetworkDisplays', 'Use the selected display as the display'),) * 2
+        for name, (text, tooltip) in labels.items():
+            action = self.toolbar.actions_map.get(name)
+            if action is not None:
+                action.setText(text)
+                action.setToolTip(tooltip)
+
+    def refresh(self):
+        self.displays.refresh()
+        self.update_buttons()
+
+    def selected_screens(self):
+        return self.displays.selected_screens()
+
+    def _act(self, action, *args):
+        screens = self.selected_screens()
+        if screens:
+            action(screens, *args)
+        self.refresh()
+
+    def on_use_as_display(self):
+        screens = self.selected_screens()
+        if len(screens) != 1:
+            return
+        if self.on_use_as_display_requested is not None:
+            self.on_use_as_display_requested(screens[0])
+        else:
+            self.displays.use_as_display(screens[0])
+        self.refresh()
+
+    def on_context_menu(self, point):
+        item = self.list_widget.itemAt(point)
+        if item is not None:
+            self.displays.context_menu(point, item)
+            self.refresh()
+
+    def update_buttons(self):
+        screens = self.selected_screens()
+        has_manager = _manager() is not None
+        for name, action in self.toolbar.actions_map.items():
+            enabled = bool(screens) and has_manager
+            if name == 'delete_projector':
+                enabled = bool(screens) and not any(screen.is_display for screen in screens)
+            elif name == 'use_display':
+                enabled = len(screens) == 1 and not screens[0].is_display
+            action.setEnabled(enabled)

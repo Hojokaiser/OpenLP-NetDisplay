@@ -24,6 +24,8 @@ within openlp/core/widgets/widgets.py
 """
 from unittest.mock import MagicMock, call, patch
 
+import pytest
+
 from PySide6 import QtCore, QtWidgets, QtTest
 
 from openlp.core.app import OpenLP
@@ -612,74 +614,62 @@ def test_screen_selection_save(mock_settings):
     mock_settings.setValue.assert_called_once_with('core/screens', {0: {'number': 0}})
 
 
-def test_screens_tab_lists_network_displays(registry, settings):
-    """
-    Test that Settings -> Screens lists the network displays like the Projector/Smart TV Controller, and that a row
-    selects that display's button
-    """
+@pytest.fixture
+def rooms_in_settings(registry, settings):
+    """A laptop screen (the display) and two TVs, and a ScreenSelectionWidget showing them"""
     from openlp.core.display.screens import ScreenList
-    # GIVEN: A laptop screen and a TV that is connected
-    screen_list = ScreenList()
-    screen_list.screens = [Screen(0, QtCore.QRect(0, 0, 1366, 768), is_primary=True)]
-    tv, _ = screen_list.add_network_screen('tv-1', 'Hall', 1920, 1080, '10.0.0.10')
-    manager = MagicMock(**{'is_blank.return_value': False, 'power.return_value': 'on', 'is_running.return_value': True,
-                           'urls.return_value': ['http://10.0.0.2:4318/']})
-    manager.server.client_status.return_value = [{'id': 'tv-1', 'capabilities': {'device': 'androidtv'}}]
-    registry.register('network_display_manager', manager)
-    try:
-        # WHEN: The screen selection is loaded
-        widget = ScreenSelectionWidget(None, screen_list)
-        widget.load()
-
-        # THEN: The TV is listed with its type and status, and clicking it selects its button
-        assert widget.network_list.topLevelItemCount() == 1
-        row = widget.network_list.topLevelItem(0)
-        assert [row.text(column) for column in range(3)] == ['Hall (network)', 'Smart TV', 'Connected']
-        widget.on_network_row_clicked(row)
-        assert widget.current_screen is tv
-    finally:
-        screen_list.screens = []
-
-
-def test_screens_tab_network_buttons(registry, settings):
-    """
-    Test that the network display list in Settings -> Screens has the Projector/Smart TV Controller's buttons, and
-    that they act on the selected displays
-    """
-    from openlp.core.display.screens import ScreenList
-    # GIVEN: A laptop screen and two TVs, the hall TV selected in the list
     screen_list = ScreenList()
     screen_list.screens = [Screen(0, QtCore.QRect(0, 0, 1366, 768), is_primary=True, is_display=True)]
     hall, _ = screen_list.add_network_screen('tv-1', 'Hall', 1920, 1080, '10.0.0.10')
     screen_list.add_network_screen('tv-2', 'Entrance', 1920, 1080, '10.0.0.11')
     manager = MagicMock(**{'is_blank.return_value': False, 'power.return_value': 'on', 'is_running.return_value': True,
                            'urls.return_value': []})
-    manager.server.client_status.return_value = []
+    manager.server.client_status.return_value = [{'id': 'tv-1', 'capabilities': {'device': 'androidtv'}}]
     registry.register('network_display_manager', manager)
-    try:
-        widget = ScreenSelectionWidget(None, screen_list)
-        widget.load()
-        assert set(widget.network_actions) == {'forget', 'identify', 'connect', 'disconnect', 'power_on', 'standby',
-                                               'blank', 'show', 'use'}
-        assert not widget.network_actions['blank'].isEnabled()
-        widget.network_list.topLevelItem(0).setSelected(True)
-        assert widget.selected_network_screens() == [hall]
-        assert widget.network_actions['blank'].isEnabled()
+    widget = ScreenSelectionWidget(None, screen_list)
+    widget.load()
+    widget.network_panel.displays.stop_refreshing()
+    yield widget, screen_list, manager, hall
+    screen_list.screens = []
 
-        # WHEN: Blank, Standby and Show the name are pressed
-        widget.network_actions['blank'].trigger()
-        widget.network_actions['standby'].trigger()
-        widget.network_actions['identify'].trigger()
 
-        # THEN: The manager acts on the hall TV
-        manager.set_blank.assert_called_once_with(hall, True)
-        manager.set_power.assert_called_once_with(hall, 'standby')
-        manager.identify.assert_called_once_with(hall)
+def test_screens_tab_uses_the_controller_element(rooms_in_settings):
+    """
+    Test that Settings -> Screens shows the network displays with the Projector/Smart TV Controller's element: the
+    same toolbar buttons and the same rows
+    """
+    from openlp.core.display.network.displayswidget import NetworkDisplaysPanel, toolbar_labels
+    widget, _, _, hall = rooms_in_settings
+    panel = widget.network_panel
+    assert isinstance(panel, NetworkDisplaysPanel)
+    assert set(panel.toolbar.actions_map) == {'delete_projector', 'view_projector', 'connect_projector',
+                                              'disconnect_projector', 'poweron_projector', 'poweroff_projector',
+                                              'blank_projector', 'show_projector', 'use_display'}
+    assert panel.toolbar.actions_map['poweroff_projector'].text() == toolbar_labels('display')['poweroff_projector'][0]
+    rows = panel.displays.network_items()
+    assert len(rows) == 2
+    assert rows[0].text().startswith('Hall (network)\nSmart TV - Connected')
+    # Clicking a row selects that display's button
+    widget.on_network_row_clicked(rows[0])
+    assert widget.current_screen is hall
 
-        # WHEN: "Use as display" is pressed
-        widget.network_actions['use'].trigger()
 
-        # THEN: The hall TV is the display (saved with the other settings)
-        assert hall.is_display and not screen_list.screens[0].is_display
-    finally:
-        screen_list.screens = []
+def test_screens_tab_buttons_act_on_selected(rooms_in_settings):
+    """
+    Test that the buttons act on the selected displays, and that "Use as display" makes it the display
+    """
+    widget, screen_list, manager, hall = rooms_in_settings
+    panel = widget.network_panel
+    assert not panel.toolbar.actions_map['blank_projector'].isEnabled()
+    panel.displays.network_items()[0].setSelected(True)
+    assert panel.selected_screens() == [hall]
+    assert panel.toolbar.actions_map['blank_projector'].isEnabled()
+    panel.toolbar.actions_map['blank_projector'].trigger()
+    panel.toolbar.actions_map['poweroff_projector'].trigger()
+    panel.toolbar.actions_map['view_projector'].trigger()
+    manager.set_blank.assert_called_once_with(hall, True)
+    manager.set_power.assert_called_once_with(hall, 'standby')
+    manager.identify.assert_called_once_with(hall)
+    panel.displays.network_items()[0].setSelected(True)
+    panel.toolbar.actions_map['use_display'].trigger()
+    assert hall.is_display and not screen_list.screens[0].is_display
