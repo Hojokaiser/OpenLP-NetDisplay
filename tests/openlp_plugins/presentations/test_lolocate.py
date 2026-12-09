@@ -73,7 +73,7 @@ def test_problem_messages(tmp_path, portable):
     """
     _, program = portable
     assert lolocate.problem(str(program)) is None
-    assert 'No office suite folder' in lolocate.problem('')
+    assert 'No Impress (Portable) folder' in lolocate.problem('')
     assert 'does not exist' in lolocate.problem(str(tmp_path / 'missing'))
     assert 'was found there' in lolocate.problem(str(tmp_path))
 
@@ -84,7 +84,7 @@ def test_problem_without_bundled_python(tmp_path):
     Test that a LibreOffice without its own Python is refused on Windows
     """
     program = make_libreoffice(tmp_path / 'LO', with_python=False)
-    assert 'no bundled Python' in lolocate.problem(str(program))
+    assert 'no Python of its own' in lolocate.problem(str(program))
 
 
 def test_candidates_finds_portable_next_to_openlp(tmp_path):
@@ -132,14 +132,15 @@ def test_setting_is_relative_on_the_same_drive(tmp_path):
         assert lolocate.from_setting('') == ''
 
 
-def test_program_dir_prefers_the_setting(settings, portable, tmp_path):
+def test_program_dir_is_only_the_setting(settings, portable, tmp_path):
     """
-    Test that the configured folder wins over the found ones, and that a found one is used otherwise
+    Test that only the saved folder is used: nothing is searched for until the user presses Search
     """
     _, program = portable
     other = make_libreoffice(tmp_path / 'Other')
-    with patch('openlp.plugins.presentations.lib.lolocate.candidates', return_value=[str(other)]):
-        assert lolocate.program_dir() == str(other)
+    with patch('openlp.plugins.presentations.lib.lolocate.candidates', return_value=[str(other)]) as mocked_search:
+        assert lolocate.program_dir() is None
+        mocked_search.assert_not_called()
         settings.setValue(lolocate.SETTING_PATH, str(program))
         assert lolocate.program_dir() == os.path.abspath(str(program))
         settings.setValue(lolocate.SETTING_PATH, str(tmp_path / 'missing'))

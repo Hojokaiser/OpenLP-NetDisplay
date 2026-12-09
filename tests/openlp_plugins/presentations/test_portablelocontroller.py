@@ -57,6 +57,7 @@ def test_available_when_found(controller):
     """
     Test that the controller is available when a usable LibreOffice is configured or found
     """
+    controller.plugin.controllers = {}
     with patch.object(lolocate, 'program_dir', return_value='C:/LO/program'), \
             patch.object(lolocate, 'problem', return_value=None):
         assert controller.check_available() is True
@@ -85,7 +86,7 @@ def test_get_bridge_without_libreoffice(controller):
             patch.object(lolocate, 'configured_path', return_value=''):
         with pytest.raises(BridgeError) as error:
             controller.get_bridge()
-    assert 'No office suite folder' in str(error.value)
+    assert 'No Impress (Portable) folder' in str(error.value)
 
 
 @pytest.fixture
@@ -205,33 +206,63 @@ def test_child_environment_drops_frozen_variables():
     assert env[path_key] == other
 
 
-def test_settings_group_shows_found_folder_and_saves(settings, tmp_path):
+def test_settings_group_searches_only_when_asked(settings, tmp_path):
     """
-    Test the LibreOffice folder group: a found folder is shown but not saved, a chosen folder is saved
+    Test the Impress (Portable) group: an empty folder stays empty (nothing is searched) until Search is pressed; the
+    folder found with Search is saved
     """
     from openlp.plugins.presentations.lib.portablelogroup import PortableLOGroupBox
-    # GIVEN: A group, and a LibreOffice that is found automatically
+    # GIVEN: A group, with Impress (Portable) in a folder that Search finds
     group = PortableLOGroupBox()
     changed = MagicMock()
     group.on_folder_changed = changed
-    with patch.object(lolocate, 'candidates', return_value=['C:/Found/program']), \
+    found = str(tmp_path / 'LibreOfficePortable')
+    with patch.object(lolocate, 'candidates', return_value=[found]) as mocked_search, \
             patch.object(lolocate, 'problem', return_value=None), \
             patch.object(lolocate, 'resolve', side_effect=lambda path: path), \
             patch.object(lolocate, 'openlp_dir', return_value=str(tmp_path)):
         # WHEN: It is loaded with nothing saved
         group.load()
-        # THEN: The found folder is shown and saving keeps the setting empty
-        assert group.path_edit.text() == 'C:/Found/program'
-        assert 'automatically' in group.status_label.text()
+        # THEN: Nothing was searched, the box is empty and says to press Search
+        mocked_search.assert_not_called()
+        assert group.path_edit.text() == ''
+        assert 'Press Search' in group.status_label.text()
+        assert group.detect_button.text() == 'Search'
+        # WHEN: Search is pressed and the settings are saved
+        group.on_auto_detect()
         group.save()
-        assert settings.value(lolocate.SETTING_PATH) == ''
-        changed.assert_not_called()
-        # WHEN: The user chooses another folder
-        group.path_edit.setText(str(tmp_path / 'LibreOfficePortable'))
-        group.save()
-    # THEN: It is saved (relative to OpenLP on the same drive) and the controller is told
+    # THEN: The folder that was found is shown and saved (relative to OpenLP on the same drive)
+    assert group.path_edit.text() == found
+    assert 'Found with Search' in group.status_label.text()
     assert settings.value(lolocate.SETTING_PATH) == 'LibreOfficePortable'
     changed.assert_called_once()
+    assert 'LibreOffice' not in group.title() and 'LibreOffice' not in group.path_label.text()
+
+
+def test_search_finds_nothing(settings, tmp_path):
+    """
+    Test that Search says so when no Impress (Portable) is there
+    """
+    from openlp.plugins.presentations.lib.portablelogroup import PortableLOGroupBox
+    group = PortableLOGroupBox()
+    with patch.object(lolocate, 'candidates', return_value=[]), \
+            patch.object(lolocate, 'openlp_dir', return_value=str(tmp_path)):
+        group.on_auto_detect()
+    assert 'was not found' in group.status_label.text()
+    assert group.path_edit.text() == ''
+
+
+def test_only_one_impress(controller):
+    """
+    Test that Impress (Portable) is not used when an installed Impress is available, so there is only one Impress
+    """
+    installed = MagicMock(**{'is_available.return_value': True})
+    controller.plugin.controllers = {'Impress': installed, 'LibreOfficePortable': controller}
+    with patch.object(lolocate, 'program_dir', return_value='C:/LO/program'), \
+            patch.object(lolocate, 'problem', return_value=None):
+        assert controller.check_available() is False
+        installed.is_available.return_value = False
+        assert controller.check_available() is True
 
 
 def test_settings_group_reports_problem(settings, tmp_path):

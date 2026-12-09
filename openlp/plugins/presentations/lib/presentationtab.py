@@ -176,12 +176,20 @@ class PresentationTab(SettingsTab):
 
     def _update_portablelo_group(self, *args):
         """
-        The LibreOffice folder is greyed out while "Impress (Portable)" is unticked, but stays editable while it is
-        unavailable (otherwise a wrong folder could never be corrected)
+        There is only ever one Impress: an installed Impress is listed as "Impress", otherwise Impress (Portable) is
+        listed with its folder. The folder is greyed out while "Impress (Portable)" is unticked, but stays editable
+        while it is unavailable (otherwise a wrong folder could never be corrected).
         """
-        if self.portablelo_group_box is not None:
-            checkbox = self.presenter_check_boxes[PORTABLE_LO]
-            self.portablelo_group_box.setEnabled(checkbox.isChecked() or not checkbox.isEnabled())
+        if self.portablelo_group_box is None:
+            return
+        installed = self.controllers.get('Impress')
+        use_installed = installed is not None and installed.is_available()
+        if 'Impress' in self.presenter_check_boxes:
+            self.presenter_check_boxes['Impress'].setVisible(use_installed)
+        checkbox = self.presenter_check_boxes[PORTABLE_LO]
+        checkbox.setVisible(not use_installed)
+        self.portablelo_group_box.setVisible(not use_installed)
+        self.portablelo_group_box.setEnabled(checkbox.isChecked() or not checkbox.isEnabled())
 
     def save(self):
         """

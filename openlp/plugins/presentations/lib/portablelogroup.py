@@ -19,8 +19,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>. #
 ##########################################################################
 """
-The :mod:`~openlp.plugins.presentations.lib.portablelogroup` module contains the "Impress (Portable) - office suite
-folder" group of the Presentations settings page.
+The :mod:`~openlp.plugins.presentations.lib.portablelogroup` module contains the "Impress (Portable)" group of the
+Presentations settings page.
 """
 import os
 import tempfile
@@ -36,8 +36,8 @@ from openlp.plugins.presentations.lib.lobridgeclient import BridgeClient
 
 class PortableLOGroupBox(QtWidgets.QGroupBox):
     """
-    The LibreOffice folder of Impress (Portable): a path box, Browse, Locate file, Auto-detect, Test and a status.
-    When no folder is saved, the folder that was found automatically is shown, so it can be seen and changed.
+    The folder of Impress (Portable): a path box, Browse, Locate file, Search, Test and a status.
+    Nothing is searched until Search is pressed; the folder that was chosen or found is saved.
     """
 
     def __init__(self, parent=None):
@@ -86,15 +86,14 @@ class PortableLOGroupBox(QtWidgets.QGroupBox):
         self._test_timer.timeout.connect(self._check_test)
 
     def retranslate_ui(self):
-        self.setTitle(translate('PresentationPlugin.PresentationTab', 'Impress (Portable) - office suite folder'))
+        self.setTitle(translate('PresentationPlugin.PresentationTab', 'Impress (Portable)'))
         self.path_label.setText(translate(
             'PresentationPlugin.PresentationTab',
-            'An office suite with Impress that does not need to be installed, for example LibreOffice Portable from '
-            'PortableApps.com, Collabora Office or another suite built on LibreOffice. '
-            'Leave empty to find it automatically. On the same drive as OpenLP it is saved as a relative path.'))
+            'Impress (Portable) does not need to be installed, for example Impress from PortableApps.com. Press Search '
+            'to find it, or choose its folder. On the same drive as OpenLP it is saved as a relative path.'))
         self.browse_button.setText(translate('PresentationPlugin.PresentationTab', 'Browse folder...'))
         self.locate_button.setText(translate('PresentationPlugin.PresentationTab', 'Locate file...'))
-        self.detect_button.setText(translate('PresentationPlugin.PresentationTab', 'Auto-detect'))
+        self.detect_button.setText(translate('PresentationPlugin.PresentationTab', 'Search'))
         self.test_button.setText(translate('PresentationPlugin.PresentationTab', 'Test'))
 
     @property
@@ -109,30 +108,20 @@ class PortableLOGroupBox(QtWidgets.QGroupBox):
 
     def update_status(self):
         """
-        Show whether the folder in the box (or, when it is empty, an automatically found one) can be used
+        Show whether the folder in the box can be used (nothing is searched here: only the Search button searches)
         """
         path = self.path_edit.text().strip()
         if not path:
-            found = lolocate.candidates(lolocate.openlp_dir())
-            if found:
-                self._set_status(True, translate('PresentationPlugin.PresentationTab',
-                                                 'Not set; found automatically: {path}').format(path=found[0]))
-            else:
-                # Say why a suite that was found can not be used (e.g. OpenOffice only brings Python 2)
-                unusable = lolocate.candidates(lolocate.openlp_dir(), usable_only=False)
-                if unusable:
-                    self._set_status(False, '{path}: {reason}'.format(path=unusable[0],
-                                                                      reason=lolocate.problem(unusable[0])))
-                else:
-                    self._set_status(False, translate('PresentationPlugin.PresentationTab',
-                                                      'No office suite with Impress was found. Choose its folder.'))
+            self._set_status(False, translate('PresentationPlugin.PresentationTab',
+                                              'Not set. Press Search to find Impress (Portable), or choose its '
+                                              'folder.'))
             return
         problem = lolocate.problem(path)
         if problem:
             self._set_status(False, problem)
         elif path == self._detected:
             self._set_status(True, translate('PresentationPlugin.PresentationTab',
-                                             'Found automatically: {path}').format(path=lolocate.resolve(path)))
+                                             'Found with Search: {path}').format(path=lolocate.resolve(path)))
         else:
             self._set_status(True, translate('PresentationPlugin.PresentationTab',
                                              'Found: {path}').format(path=lolocate.resolve(path)))
@@ -140,42 +129,50 @@ class PortableLOGroupBox(QtWidgets.QGroupBox):
     # ------------------------------------------------------------------ buttons
     def on_browse_folder(self):
         folder = QtWidgets.QFileDialog.getExistingDirectory(
-            self, translate('PresentationPlugin.PresentationTab', 'Select the office suite\'s folder'),
+            self, translate('PresentationPlugin.PresentationTab', 'Select the folder of Impress (Portable)'),
             self.path_edit.text())
         if folder:
             self.path_edit.setText(os.path.normpath(folder))
 
     def on_locate_file(self):
-        file_filter = 'Office suite (soffice.exe *Portable.exe *.dll *.exe)' if os.name == 'nt' else \
-            'Office suite (soffice *)'
+        file_filter = 'Impress (Portable) (soffice.exe *Portable.exe *.dll *.exe)' if os.name == 'nt' else \
+            'Impress (Portable) (soffice *)'
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, translate('PresentationPlugin.PresentationTab', 'Locate a file of the office suite'),
+            self, translate('PresentationPlugin.PresentationTab', 'Locate a file of Impress (Portable)'),
             self.path_edit.text(), file_filter)
         if path:
             self.path_edit.setText(os.path.normpath(lolocate.resolve(path) or path))
 
     def on_auto_detect(self):
+        """
+        Search for Impress (Portable): next to OpenLP and in X:/PortableApps on every drive. The result is saved with
+        the other settings.
+        """
         found = lolocate.candidates(lolocate.openlp_dir())
         if found:
             self._detected = found[0]
             self.path_edit.setText(found[0])
             self.update_status()
+            return
+        unusable = lolocate.candidates(lolocate.openlp_dir(), usable_only=False)
+        if unusable:
+            self._set_status(False, '{path}: {reason}'.format(path=unusable[0], reason=lolocate.problem(unusable[0])))
         else:
             self._set_status(False, translate('PresentationPlugin.PresentationTab',
-                                              'No office suite with Impress was found.'))
+                                              'Impress (Portable) was not found. Choose its folder.'))
 
     def on_test(self):
         """
-        Start the LibreOffice in the box (or the one found) with a temporary profile and show its version
+        Start Impress (Portable) from the folder in the box with a temporary profile and show its version
         """
         path = self.path_edit.text().strip()
-        program = lolocate.resolve(path) if path else (lolocate.candidates(lolocate.openlp_dir()) or [None])[0]
+        program = lolocate.resolve(path) if path else None
         if program is None or lolocate.problem(program):
             self.update_status()
             return
         self.test_button.setEnabled(False)
         self.status_label.setText(translate('PresentationPlugin.PresentationTab',
-                                            'Starting the office suite... (the first start can take up to a '
+                                            'Starting Impress (Portable)... (the first start can take up to a '
                                             'minute)'))
         self._test_result = None
 
@@ -204,21 +201,19 @@ class PortableLOGroupBox(QtWidgets.QGroupBox):
 
     # ------------------------------------------------------------------ load / save
     def load(self):
-        path = lolocate.from_setting(self.settings.value(lolocate.SETTING_PATH))
+        """
+        Show the saved folder. Nothing is searched: an empty box stays empty until Search is pressed.
+        """
         self._detected = ''
-        if not path:
-            found = lolocate.candidates(lolocate.openlp_dir())
-            if found:
-                path = self._detected = found[0]
-        self.path_edit.setText(path)
+        self.path_edit.setText(lolocate.from_setting(self.settings.value(lolocate.SETTING_PATH)))
         self.update_status()
 
     def save(self):
         """
-        Save the folder. A folder that was only found automatically is not saved, so it is found again when it moves.
+        Save the folder (chosen, or found with Search), so it is not searched for again
         """
         path = self.path_edit.text().strip()
-        value = '' if path == self._detected else lolocate.to_setting(path)
+        value = lolocate.to_setting(path)
         if value != (self.settings.value(lolocate.SETTING_PATH) or ''):
             self.settings.setValue(lolocate.SETTING_PATH, value)
             if self.on_folder_changed is not None:

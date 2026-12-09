@@ -61,8 +61,13 @@ class PortableLOController(PresentationController):
 
     def check_available(self):
         """
-        Impress (Portable) is available when a usable LibreOffice was configured or found
+        Impress (Portable) is used when there is no installed Impress (so there is only ever one Impress) and its folder
+        is set and usable
         """
+        installed = getattr(self.plugin, 'controllers', {}).get('Impress') if self.plugin is not None else None
+        if installed is not None and installed is not self and installed.is_available():
+            log.debug('Impress is installed: Impress (Portable) is not used')
+            return False
         program = lolocate.program_dir()
         available = program is not None and lolocate.problem(program) is None
         log.debug('Impress (Portable) available: %s (%s)', available, program)

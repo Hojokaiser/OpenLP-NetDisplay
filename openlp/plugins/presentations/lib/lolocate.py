@@ -28,7 +28,6 @@ suites).
 launcher (``LibreOfficePortable.exe``, ``OpenOfficePortable.exe``) or the PortableApps folder of the suite, and on
 macOS the suite's ``.app``.
 """
-import glob
 import os
 import shutil
 import string
@@ -113,21 +112,21 @@ def has_python2_only(program_dir):
 def problem(path):
     """A readable reason why ``path`` is not usable, or None if it is."""
     if not path or not str(path).strip():
-        return 'No office suite folder is set.'
+        return 'No Impress (Portable) folder is set. Press Search, or choose its folder.'
     raw = os.path.abspath(os.path.expanduser(str(path).strip().strip('"')))
     if not os.path.exists(raw):
         return 'The path does not exist: {}'.format(raw)
     program = resolve(raw)
     if program is None:
-        return ('No {} was found there. Choose the office suite\'s folder, its "program" folder, its PortableApps '
-                'launcher (e.g. LibreOfficePortable.exe) or its PortableApps folder.').format(SOFFICE)
+        return ('No {} was found there. Choose the folder of Impress (Portable), its "program" folder or its '
+                'PortableApps launcher.').format(SOFFICE)
     if has_python2_only(program):
-        return ('This office suite only brings Python 2 (Apache OpenOffice does). Impress (Portable) needs Python 3, '
-                'as LibreOffice and the suites built on it bring.')
+        return ('This Impress only brings Python 2 (OpenOffice Portable does), and Impress (Portable) needs Python 3. '
+                'Use Impress from PortableApps.com that brings Python 3 (LibreOffice Portable does).')
     if IS_WIN and python_path(program) is None:
-        return 'This office suite has no bundled Python (program\\python.exe), which Impress (Portable) needs.'
+        return 'This Impress has no Python of its own (program\\python.exe), which Impress (Portable) needs.'
     if not IS_WIN and python_path(program) is None and shutil.which('python3') is None:
-        return 'No Python for the office suite was found (install the python3-uno package).'
+        return 'No Python for Impress was found (install the python3-uno package).'
     return None
 
 
@@ -144,7 +143,9 @@ def _drive_roots():
 
 def candidates(openlp_dir=None, usable_only=True):
     """
-    Auto-detected office suite program folders, best first (no duplicates)
+    The portable copies of Impress that Search finds, best first (no duplicates): next to OpenLP (Portable) and in
+    ``X:/PortableApps`` and ``X:/PortableApps/PortableApps`` on every drive. Installed copies are not searched for: they
+    are the normal Impress.
 
     :param bool usable_only: Only the ones Impress (Portable) can use; False also lists the others (e.g. OpenOffice)
     """
@@ -164,20 +165,6 @@ def candidates(openlp_dir=None, usable_only=True):
         for suite in PORTABLE_SUITES:
             places.append(os.path.join(root, 'PortableApps', suite))
             places.append(os.path.join(root, 'PortableApps', 'PortableApps', suite))
-    if IS_WIN:
-        for env in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432'):
-            base = os.environ.get(env)
-            if base:
-                for pattern in ('LibreOffice*', 'Collabora*', 'OpenOffice*'):
-                    places.extend(sorted(glob.glob(os.path.join(base, pattern))))
-    elif IS_MAC:
-        places.extend(['/Applications/LibreOffice.app', os.path.expanduser('~/Applications/LibreOffice.app'),
-                       '/Applications/Collabora Office.app'])
-    else:
-        places.extend(['/opt/collaboraoffice', '/usr/lib/libreoffice', '/usr/lib64/libreoffice',
-                       '/usr/local/lib/libreoffice',
-                       '/opt/libreoffice'] + sorted(glob.glob('/opt/libreoffice*')) +
-                      ['/snap/libreoffice/current/lib/libreoffice'])
     found = []
     for place in places:
         program = resolve(place)
@@ -273,12 +260,10 @@ def configured_path():
 
 def program_dir():
     """
-    The LibreOffice ``program`` folder to use: the one chosen in the settings, otherwise the first one found
+    The ``program`` folder of Impress (Portable): the one saved in the settings (chosen, or found with Search). There is
+    no searching here: Search runs only when the user asks for it.
 
     :rtype: str | None
     """
     configured = configured_path()
-    if configured:
-        return resolve(configured)
-    found = candidates(openlp_dir())
-    return found[0] if found else None
+    return resolve(configured) if configured else None
