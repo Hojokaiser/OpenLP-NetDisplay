@@ -229,15 +229,20 @@ def test_udp_announcement_reaches_callback():
     """
     Test that an announcement sent over UDP reaches the callback
     """
-    # GIVEN: A server with UDP on a free port
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    probe.bind(('127.0.0.1', 0))
-    port = probe.getsockname()[1]
-    probe.close()
+    # GIVEN: A server with UDP on a free port (Windows reserves some port ranges for itself: then try another)
     received = []
-    server = NetworkDisplayServer(port=port, name='Test', host='127.0.0.1', beacon=True)
-    server.on_announcement = lambda address, announcement: received.append((address, announcement))
-    server.start()
+    for _ in range(10):
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        server = NetworkDisplayServer(port=port, name='Test', host='127.0.0.1', beacon=True)
+        server.on_announcement = lambda address, announcement: received.append((address, announcement))
+        try:
+            server.start()
+            break
+        except PermissionError:
+            continue
     try:
         # WHEN: A receiver announces itself
         sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

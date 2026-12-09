@@ -85,7 +85,7 @@ def test_get_bridge_without_libreoffice(controller):
             patch.object(lolocate, 'configured_path', return_value=''):
         with pytest.raises(BridgeError) as error:
             controller.get_bridge()
-    assert 'No LibreOffice folder' in str(error.value)
+    assert 'No office suite folder' in str(error.value)
 
 
 @pytest.fixture

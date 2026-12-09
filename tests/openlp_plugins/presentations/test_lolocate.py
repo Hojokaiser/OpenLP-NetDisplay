@@ -73,7 +73,7 @@ def test_problem_messages(tmp_path, portable):
     """
     _, program = portable
     assert lolocate.problem(str(program)) is None
-    assert 'No LibreOffice folder' in lolocate.problem('')
+    assert 'No office suite folder' in lolocate.problem('')
     assert 'does not exist' in lolocate.problem(str(tmp_path / 'missing'))
     assert 'was found there' in lolocate.problem(str(tmp_path))
 
@@ -159,3 +159,38 @@ def test_profile_dir_short_enough(tmp_path):
         assert path == os.path.join(str(deep), 'profile')
     with patch('openlp.plugins.presentations.lib.lolocate.data_dir', return_value='C:/OpenLP/data'):
         assert lolocate.profile_dir() == os.path.join('C:/OpenLP/data', 'profile')
+
+
+def test_openoffice_is_found_but_explained(tmp_path):
+    """
+    Test that Apache OpenOffice Portable is found, but reported as not usable because it only brings Python 2
+    """
+    # GIVEN: X:/PortableApps/OpenOfficePortable with Python 2.7
+    root = tmp_path / 'PortableApps' / 'OpenOfficePortable'
+    program = root / 'App' / 'openoffice' / 'program'
+    program.mkdir(parents=True)
+    (program / lolocate.SOFFICE).write_bytes(b'')
+    (program / ('python.exe' if lolocate.IS_WIN else 'python')).write_bytes(b'')
+    (program / 'python-core-2.7.18').mkdir()
+    (root / 'OpenOfficePortable.exe').write_bytes(b'')
+
+    # WHEN / THEN: It resolves from its folder and its launcher, is explained, and is only listed when asked for
+    expected = os.path.abspath(str(program))
+    assert lolocate.resolve(str(root)) == expected
+    assert lolocate.resolve(str(root / 'OpenOfficePortable.exe')) == expected
+    assert 'Python 2' in lolocate.problem(str(program))
+    with patch('openlp.plugins.presentations.lib.lolocate._drive_roots', return_value=[str(tmp_path)]), \
+            patch.dict(os.environ, {'ProgramFiles': '', 'ProgramFiles(x86)': '', 'ProgramW6432': ''}):
+        assert expected not in lolocate.candidates(None)
+        assert expected in lolocate.candidates(None, usable_only=False)
+
+
+def test_collabora_portable_is_found(tmp_path):
+    """
+    Test that a portable Collabora Office (built on LibreOffice, with Python 3) is found
+    """
+    root = tmp_path / 'PortableApps' / 'CollaboraOfficePortable'
+    program = make_libreoffice(root)
+    with patch('openlp.plugins.presentations.lib.lolocate._drive_roots', return_value=[str(tmp_path)]), \
+            patch.dict(os.environ, {'ProgramFiles': '', 'ProgramFiles(x86)': '', 'ProgramW6432': ''}):
+        assert os.path.abspath(str(program)) in lolocate.candidates(None)

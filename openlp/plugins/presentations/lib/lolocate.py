@@ -19,13 +19,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>. #
 ##########################################################################
 """
-The :mod:`~openlp.plugins.presentations.lib.lolocate` module finds a LibreOffice ``program`` folder: from whatever
-the user points at, or automatically (LibreOffice Portable next to OpenLP or in ``X:\\PortableApps``, and installed
-LibreOffice).
+The :mod:`~openlp.plugins.presentations.lib.lolocate` module finds the ``program`` folder of an office suite with
+Impress (LibreOffice and the suites built on it, such as Collabora Office; Apache OpenOffice is found too): from
+whatever the user points at, or automatically (portable suites next to OpenLP or in ``X:\\PortableApps``, and installed
+suites).
 
-``resolve(path)`` accepts the LibreOffice folder, its ``program`` folder, any DLL or soffice(.exe)
-inside it, ``LibreOfficePortable.exe`` or the PortableApps ``LibreOfficePortable`` folder
-(``App\\libreoffice\\program``), and on macOS ``LibreOffice.app``.
+``resolve(path)`` accepts the suite's folder, its ``program`` folder, any DLL or soffice(.exe) inside it, a PortableApps
+launcher (``LibreOfficePortable.exe``, ``OpenOfficePortable.exe``) or the PortableApps folder of the suite, and on
+macOS the suite's ``.app``.
 """
 import glob
 import os
@@ -34,6 +35,8 @@ import string
 import sys
 
 IS_WIN = os.name == 'nt'
+# PortableApps.com folders of office suites with Impress, best first
+PORTABLE_SUITES = ('LibreOfficePortable', 'CollaboraOfficePortable', 'OpenOfficePortable')
 IS_MAC = sys.platform == 'darwin'
 SOFFICE = 'soffice.exe' if IS_WIN else 'soffice'
 
@@ -61,15 +64,15 @@ def _is_program_dir(path):
 
 
 def resolve(path):
-    """Return the absolute LibreOffice ``program`` folder for ``path``, or None."""
+    """Return the absolute ``program`` folder of the office suite at ``path``, or None."""
     if not path:
         return None
     path = os.path.abspath(os.path.expanduser(str(path).strip().strip('"')))
     if os.path.isfile(path):
-        # A file inside the program folder (DLL, soffice.exe, python.exe) or LibreOfficePortable.exe
+        # A file inside the program folder (DLL, soffice.exe, python.exe) or a PortableApps launcher
         base = os.path.basename(path).lower()
         folder = os.path.dirname(path)
-        if base.startswith('libreoffice') and base.endswith('portable.exe'):
+        if base.endswith('portable.exe'):
             path = folder
         elif _is_program_dir(folder):
             return folder
@@ -81,7 +84,9 @@ def resolve(path):
         path,
         os.path.join(path, 'program'),
         os.path.join(path, 'App', 'libreoffice', 'program'),
+        os.path.join(path, 'App', 'openoffice', 'program'),
         os.path.join(path, 'LibreOfficePortable', 'App', 'libreoffice', 'program'),
+        os.path.join(path, 'OpenOfficePortable', 'App', 'openoffice', 'program'),
         os.path.join(path, 'libreoffice', 'program'),
         os.path.join(path, 'Contents', 'MacOS'),
     ]
@@ -91,21 +96,38 @@ def resolve(path):
     return None
 
 
+def has_python2_only(program_dir):
+    """
+    Does this suite only bring Python 2 (Apache OpenOffice and old suites)? The bridge needs Python 3.
+    """
+    try:
+        names = [name.lower() for name in os.listdir(program_dir)]
+    except OSError:
+        return False
+    has_python2 = any(name.startswith('python-core-2') or name in ('python27.dll', 'python26.dll') for name in names)
+    has_python3 = any(name.startswith('python-core-3') or (name.startswith('python3') and name.endswith('.dll'))
+                      for name in names)
+    return has_python2 and not has_python3
+
+
 def problem(path):
     """A readable reason why ``path`` is not usable, or None if it is."""
     if not path or not str(path).strip():
-        return 'No LibreOffice folder is set.'
+        return 'No office suite folder is set.'
     raw = os.path.abspath(os.path.expanduser(str(path).strip().strip('"')))
     if not os.path.exists(raw):
         return 'The path does not exist: {}'.format(raw)
     program = resolve(raw)
     if program is None:
-        return ('No {} was found there. Choose the LibreOffice folder, its "program" folder, '
-                'LibreOfficePortable.exe or the PortableApps LibreOfficePortable folder.').format(SOFFICE)
+        return ('No {} was found there. Choose the office suite\'s folder, its "program" folder, its PortableApps '
+                'launcher (e.g. LibreOfficePortable.exe) or its PortableApps folder.').format(SOFFICE)
+    if has_python2_only(program):
+        return ('This office suite only brings Python 2 (Apache OpenOffice does). Impress (Portable) needs Python 3, '
+                'as LibreOffice and the suites built on it bring.')
     if IS_WIN and python_path(program) is None:
-        return 'This LibreOffice has no bundled Python (program\\python.exe), which the bridge needs.'
+        return 'This office suite has no bundled Python (program\\python.exe), which Impress (Portable) needs.'
     if not IS_WIN and python_path(program) is None and shutil.which('python3') is None:
-        return 'No Python for LibreOffice was found (install the python3-uno package).'
+        return 'No Python for the office suite was found (install the python3-uno package).'
     return None
 
 
@@ -120,38 +142,47 @@ def _drive_roots():
     return roots
 
 
-def candidates(openlp_dir=None):
-    """Auto-detected LibreOffice program folders, best first (no duplicates)."""
+def candidates(openlp_dir=None, usable_only=True):
+    """
+    Auto-detected office suite program folders, best first (no duplicates)
+
+    :param bool usable_only: Only the ones Impress (Portable) can use; False also lists the others (e.g. OpenOffice)
+    """
     places = []
     if openlp_dir:
         # Next to OpenLP Portable: X:\PortableApps\OpenLPPortable\App\OpenLP -> X:\PortableApps
         here = os.path.abspath(str(openlp_dir))
         for _ in range(5):
-            places.append(os.path.join(here, 'LibreOfficePortable'))
-            places.append(os.path.join(here, 'PortableApps', 'LibreOfficePortable'))
+            for suite in PORTABLE_SUITES:
+                places.append(os.path.join(here, suite))
+                places.append(os.path.join(here, 'PortableApps', suite))
             parent = os.path.dirname(here)
             if parent == here:
                 break
             here = parent
     for root in _drive_roots():
-        places.append(os.path.join(root, 'PortableApps', 'LibreOfficePortable'))
-        places.append(os.path.join(root, 'PortableApps', 'PortableApps', 'LibreOfficePortable'))
+        for suite in PORTABLE_SUITES:
+            places.append(os.path.join(root, 'PortableApps', suite))
+            places.append(os.path.join(root, 'PortableApps', 'PortableApps', suite))
     if IS_WIN:
         for env in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432'):
             base = os.environ.get(env)
             if base:
-                places.extend(sorted(glob.glob(os.path.join(base, 'LibreOffice*'))))
+                for pattern in ('LibreOffice*', 'Collabora*', 'OpenOffice*'):
+                    places.extend(sorted(glob.glob(os.path.join(base, pattern))))
     elif IS_MAC:
-        places.extend(['/Applications/LibreOffice.app', os.path.expanduser('~/Applications/LibreOffice.app')])
+        places.extend(['/Applications/LibreOffice.app', os.path.expanduser('~/Applications/LibreOffice.app'),
+                       '/Applications/Collabora Office.app'])
     else:
-        places.extend(['/usr/lib/libreoffice', '/usr/lib64/libreoffice', '/usr/local/lib/libreoffice',
+        places.extend(['/opt/collaboraoffice', '/usr/lib/libreoffice', '/usr/lib64/libreoffice',
+                       '/usr/local/lib/libreoffice',
                        '/opt/libreoffice'] + sorted(glob.glob('/opt/libreoffice*')) +
                       ['/snap/libreoffice/current/lib/libreoffice'])
     found = []
     for place in places:
         program = resolve(place)
         if program and os.path.normcase(program) not in [os.path.normcase(p) for p in found]:
-            if problem(program) is None:
+            if not usable_only or problem(program) is None:
                 found.append(program)
     return found
 
