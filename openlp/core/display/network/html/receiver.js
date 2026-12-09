@@ -626,6 +626,10 @@
       document.documentElement.classList.remove('standby');
       requestWakeLock();
     }
+    // The Android TV app keeps the screen on itself: tell it (other browsers do not have this bridge)
+    if (window.OpenLPReceiverApp && window.OpenLPReceiverApp.setKeepScreenOn) {
+      try { window.OpenLPReceiverApp.setKeepScreenOn(power !== 'standby'); } catch (e) { /* older app */ }
+    }
   }
 
   function applyState(msg) {

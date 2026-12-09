@@ -141,6 +141,11 @@ Capabilities (version 2, all optional):
 
 `mac` lets OpenLP send a Wake-on-LAN packet when the display is switched on from the Projector/Smart TV Controller.
 
+**Receiver apps:** the Android TV app (1.1.0 and later) opens the page with `?device=androidtv&name=<TV name>&id=<stable
+id>` and offers `window.OpenLPReceiverApp.setKeepScreenOn(bool)`, which the page calls when OpenLP puts the display in
+standby (false) or wakes it (true). Other apps (a Windows/WebView2 app, a kiosk) can offer the same object. Apps must
+ignore UDP datagrams whose `role` is not `server`.
+
 OpenLP chooses the delivery per receiver (`server.delivery_mode`): `cached` if the receiver has the live item and
 can cache, live pictures (`frame`) otherwise, file playback (`video`) when it can play files. A receiver without
 `video` in `modes` gets pictures, and one without `frame` gets `black`. A protocol 1 receiver (no capabilities) can
@@ -160,8 +165,8 @@ produce it yet; nothing in the protocol depends on a page or a browser.
 * Song background audio plays on this computer, not on the TVs.
 * Presentations: tested here with PDF only. The PowerPoint and Impress exporters are written against their APIs and
   unit tested with mocks, but no PowerPoint or registered LibreOffice was available.
-* Older Android TV app builds treat any `openlp-receiver` datagram as a server. They must ignore `role: "display"`
-  before receivers announce themselves that way (receivers that only connect over the WebSocket are not affected).
+* Android TV app builds before 1.1.0 treat any `openlp-receiver` datagram as a server: update the app before
+  receivers announce themselves over UDP (receivers that only connect over the WebSocket are not affected).
 * No encryption or pairing: like OpenLP's remote, anyone on the network can open the receiver page and see the live
   output. *Find displays on the network* switches the server off.
 
