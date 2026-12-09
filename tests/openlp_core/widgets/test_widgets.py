@@ -666,7 +666,9 @@ def test_screens_tab_buttons_act_on_selected(rooms_in_settings):
     assert panel.toolbar.actions_map['blank_projector'].isEnabled()
     panel.toolbar.actions_map['blank_projector'].trigger()
     panel.toolbar.actions_map['poweroff_projector'].trigger()
-    panel.toolbar.actions_map['view_projector'].trigger()
+    with patch('openlp.core.display.network.displayswidget.QtWidgets.QMessageBox.information') as mocked_info:
+        panel.toolbar.actions_map['view_projector'].trigger()
+    assert 'Hall (network)' in mocked_info.call_args[0][2]
     manager.set_blank.assert_called_once_with(hall, True)
     manager.set_power.assert_called_once_with(hall, 'standby')
     manager.identify.assert_called_once_with(hall)

@@ -21,7 +21,7 @@
 """
 Test the network displays in the Projector/Smart TV Controller list
 """
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from PySide6 import QtCore, QtWidgets
@@ -218,3 +218,24 @@ def test_toolbar_labels_follow_the_selection():
     assert toolbar_labels('display')['poweroff_projector'][0] == 'Put the selected display in standby'
     assert toolbar_labels('projector')['connect_projector'][0] == 'Connect the selected projector'
     assert toolbar_labels('mixed')['blank_projector_multiple'][0] == 'Blank the selected projectors and displays'
+
+
+def test_display_information(rooms):
+    """
+    Test the information shown for a display, connected or not
+    """
+    from openlp.core.display.network.displayswidget import display_information, show_information
+    screen_list, manager = rooms
+    manager.server.client_status.return_value = [
+        {'id': 'tv-church', 'address': '10.0.0.10', 'protocol': 2, 'width': 3840, 'height': 2160,
+         'capabilities': {'device': 'androidtv', 'codecs': ['h264', 'hevc'], 'audio': True,
+                          'mac': 'a4:5e:60:12:34:56'}}]
+    church = screen_list.get_network_screen('tv-church')
+    html = display_information(church)
+    for text in ('Church (network)', 'Smart TV', '10.0.0.10', '3840 x 2160', 'H264, HEVC', 'a4:5e:60:12:34:56'):
+        assert text in html
+    assert 'not connected' in display_information(screen_list.get_network_screen('tv-entrance'))
+    with patch('openlp.core.display.network.displayswidget.QtWidgets.QMessageBox.information') as mocked_info:
+        show_information([church])
+    mocked_info.assert_called_once()
+    manager.identify.assert_called_once_with(church)

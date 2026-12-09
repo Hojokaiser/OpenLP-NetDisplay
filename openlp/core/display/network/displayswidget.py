@@ -93,7 +93,9 @@ def toolbar_labels(kind):
     result = {name: (text.format(what=one, whats=many),) * 2 for name, text in labels.items()}
     if kind == 'display':
         result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Forget the selected display'),) * 2
-        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'Show the name on the selected display'),) * 2
+        result['view_projector'] = (translate('OpenLP.ProjectorManager', 'Information about the selected display'),
+                                    translate('OpenLP.ProjectorManager', 'Show information about the selected display, '
+                                              'and show its name on it.'))
     else:
         result['delete_projector'] = (translate('OpenLP.ProjectorManager', 'Delete Projector'),
                                       translate('OpenLP.ProjectorManager', 'Delete selected projector.'))
@@ -198,6 +200,56 @@ def identify_screens(screens):
     if manager is not None:
         for screen in screens:
             manager.identify(screen)
+
+
+def display_information(screen):
+    """
+    What is known about one network display, as HTML for an information window
+
+    :param openlp.core.display.screens.NetworkScreen screen: The display
+    :rtype: str
+    """
+    row = next((row for row in display_rows() if row['id'] == screen.receiver_id), None)
+    client = {}
+    manager = _manager()
+    if manager is not None and manager.server is not None:
+        for status in manager.server.client_status():
+            if (status.get('id') or 'ip-' + status.get('address', '')) == screen.receiver_id:
+                client = status
+    capabilities = client.get('capabilities') or {}
+    unknown = translate('OpenLP.NetworkDisplays', 'unknown')
+    facts = [
+        (translate('OpenLP.NetworkDisplays', 'Name'), str(screen)),
+        (translate('OpenLP.NetworkDisplays', 'Type'), row['type'] if row else unknown),
+        (translate('OpenLP.NetworkDisplays', 'Status'), status_text(row) if row else unknown),
+        (translate('OpenLP.NetworkDisplays', 'Address'), screen.address or unknown),
+        (translate('OpenLP.NetworkDisplays', 'Live display drawn at'), row['size'] if row else unknown),
+        (translate('OpenLP.NetworkDisplays', 'Screen of the display'),
+         '{width} x {height}'.format(width=client['width'], height=client['height'])
+         if client.get('width') else unknown),
+        (translate('OpenLP.NetworkDisplays', 'Receiver protocol'), str(client.get('protocol', unknown))),
+        (translate('OpenLP.NetworkDisplays', 'Plays videos'),
+         ', '.join(codec.upper() for codec in capabilities.get('codecs', [])) or unknown),
+        (translate('OpenLP.NetworkDisplays', 'Sound'),
+         {True: translate('OpenLP.NetworkDisplays', 'yes'), False: translate('OpenLP.NetworkDisplays', 'muted')}.get(
+             capabilities.get('audio'), unknown)),
+        (translate('OpenLP.NetworkDisplays', 'Network (MAC) address'), capabilities.get('mac') or unknown),
+        (translate('OpenLP.NetworkDisplays', 'Id'), screen.receiver_id),
+    ]
+    html = ''.join('<b>{title}</b>: {value}<br />'.format(title=title, value=value) for title, value in facts)
+    if not client:
+        html += '<br />' + translate('OpenLP.NetworkDisplays', 'The display is not connected now.')
+    return html
+
+
+def show_information(screens, parent=None):
+    """
+    Show the information window of each display, and its name on the display itself
+    """
+    identify_screens(screens)
+    for screen in screens:
+        QtWidgets.QMessageBox.information(parent, translate('OpenLP.NetworkDisplays', 'Display information'),
+                                          display_information(screen))
 
 
 def blank_screens(screens, is_blank):
@@ -372,6 +424,8 @@ class NetworkDisplayList(QtCore.QObject):
         if screen is None:
             return
         menu = QtWidgets.QMenu(self.list_widget)
+        menu.addAction(UiIcons().info, translate('OpenLP.NetworkDisplays', 'Information...'),
+                       lambda: show_information([screen], self.list_widget))
         menu.addAction(UiIcons().desktop, translate('OpenLP.NetworkDisplays', 'Identify'),
                        lambda: self.identify([screen]))
         use_action = menu.addAction(translate('OpenLP.NetworkDisplays', 'Use as display'),
@@ -417,7 +471,7 @@ class NetworkDisplaysPanel(QtWidgets.QWidget):
         self.toolbar.setObjectName('network_displays_toolbar')
         handlers = {
             'delete_projector': lambda: self._act(forget_screens),
-            'view_projector': lambda: self._act(identify_screens),
+            'view_projector': lambda: self._act(show_information, self),
             'connect_projector': lambda: self._act(set_screens_power, 'on'),
             'disconnect_projector': lambda: self._act(set_screens_power, 'paused'),
             'poweron_projector': lambda: self._act(set_screens_power, 'on'),

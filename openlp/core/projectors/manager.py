@@ -42,7 +42,8 @@ from openlp.core.projectors.editform import ProjectorEditForm
 from openlp.core.projectors.pjlink import PJLink, PJLinkUDP
 from openlp.core.projectors.sourceselectform import SourceSelectSingle, SourceSelectTabs
 from openlp.core.ui.icons import UiIcons
-from openlp.core.display.network.displayswidget import NetworkDisplayList, is_network_item, toolbar_labels
+from openlp.core.display.network.displayswidget import NetworkDisplayList, is_network_item, show_information, \
+    toolbar_labels
 from openlp.core.widgets.toolbar import OpenLPToolbar
 
 log = logging.getLogger(__name__)
@@ -687,7 +688,7 @@ class ProjectorManager(QtWidgets.QWidget, RegistryBase, UiProjectorManager, LogM
         :param opt: Needed by PySide6
         """
         if self._network_selected():
-            return self.network_displays.identify()
+            return show_information(self.network_displays.selected_screens(), self)
         lwi = self.current_projector_item()
         if lwi is None:
             return

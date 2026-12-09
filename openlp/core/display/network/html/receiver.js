@@ -862,7 +862,7 @@
     box.textContent = text;
     box.className = 'shown';
     clearTimeout(identifyTimer);
-    identifyTimer = setTimeout(function () { box.className = ''; }, 5000);
+    identifyTimer = setTimeout(function () { box.className = ''; }, 10000);
   }
 
   function scheduleReconnect() {
