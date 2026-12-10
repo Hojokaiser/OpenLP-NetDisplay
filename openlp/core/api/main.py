@@ -29,8 +29,15 @@ from openlp.core.common.applocation import AppLocation
 from openlp.core.common.mime import get_mime_type
 
 main_views = Blueprint('main', __name__)
-# The tablet controller ships with OpenLP (it is not downloaded like the web remote)
-TABLET_DIRECTORY = Path(__file__).parent / 'tablet'
+
+
+def tablet_directory():
+    """
+    The tablet controller ships with OpenLP (it is not downloaded like the web remote): in OpenLP's application folder
+    (for a frozen build the folder of OpenLP.exe)
+    """
+    folder = AppLocation.get_directory(AppLocation.AppDir) / 'core' / 'api' / 'tablet'
+    return folder if folder.is_dir() else Path(__file__).parent / 'tablet'
 
 
 @main_views.route('/', defaults={'path': ''})
@@ -133,4 +140,4 @@ def tablet(path):
     :return: The file.
     :rtype: flask.Response
     """
-    return send_from_directory(str(TABLET_DIRECTORY), path, mimetype=get_mime_type(path))
+    return send_from_directory(str(tablet_directory()), path, mimetype=get_mime_type(path))

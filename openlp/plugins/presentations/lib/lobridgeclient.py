@@ -35,10 +35,21 @@ from openlp.plugins.presentations.lib import lolocate as locate
 
 log = logging.getLogger(__name__)
 
-BRIDGE_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lobridge.py')
 CREATE_NO_WINDOW = 0x08000000
 STRIP_PREFIXES = ('PYTHON', '_MEI', '_PYI', 'QT_', 'PYSIDE', 'SHIBOKEN', 'TCL_', 'TK_', 'SSL_CERT')
 PATH_ARGS = ('path', 'folder')
+
+
+def bridge_script():
+    """
+    lobridge.py, which LibreOffice's own Python runs: in OpenLP's plugins folder (for a frozen build next to
+    OpenLP.exe, where the build copies the plugins as files), or next to this module
+    """
+    from openlp.core.common.applocation import AppLocation
+    script = os.path.join(str(AppLocation.get_directory(AppLocation.PluginsDir)), 'presentations', 'lib', 'lobridge.py')
+    if os.path.isfile(script):
+        return script
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lobridge.py')
 
 
 class BridgeError(Exception):
@@ -123,7 +134,7 @@ class BridgeClient(object):
             os.makedirs(self.log_dir, exist_ok=True)
             log_file = os.path.join(self.log_dir, 'lobridge.log')
             stderr = open(os.path.join(self.log_dir, 'lobridge-stderr.log'), 'ab')
-        command = [python, BRIDGE_SCRIPT, '--soffice', locate.soffice_path(self.program_dir),
+        command = [python, bridge_script(), '--soffice', locate.soffice_path(self.program_dir),
                    '--profile', self.profile_dir]
         if log_file:
             command += ['--log', log_file]

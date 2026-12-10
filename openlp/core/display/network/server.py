@@ -115,6 +115,21 @@ REASONS = {200: 'OK', 101: 'Switching Protocols', 204: 'No Content', 206: 'Parti
            416: 'Range Not Satisfiable', 426: 'Upgrade Required', 500: 'Internal Server Error'}
 
 
+def default_static_dir():
+    """
+    The folder with the receiver page: in OpenLP's application folder, like the display's HTML files (for a frozen
+    build the folder of OpenLP.exe), or next to this module when used on its own
+    """
+    try:
+        from openlp.core.common.applocation import AppLocation
+        folder = os.path.join(str(AppLocation.get_directory(AppLocation.AppDir)), 'core', 'display', 'network', 'html')
+        if os.path.isdir(folder):
+            return folder
+    except ImportError:
+        pass
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'html')
+
+
 def content_type_for(name):
     return CONTENT_TYPES.get(os.path.splitext(name)[1].lower(), 'application/octet-stream')
 
@@ -377,7 +392,7 @@ class NetworkDisplayServer(object):
         self.port = port
         self.host = host
         self.name = name
-        self.static_dir = static_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'html')
+        self.static_dir = static_dir or default_static_dir()
         self.beacon_enabled = beacon
         self._sock = None
         self._running = False
